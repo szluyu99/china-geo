@@ -605,6 +605,7 @@ const provinces = [
     ['城市与作物', '手工整理（示意）', '40 个城市、7 类主导作物'],
     ['铁路与港口', '手工整理（示意）', '16 条干线、12 个枢纽、14 个沿海港口；只画走向与位置'],
     ['高铁里程', '公开年度数字取整', '2008–2024 共 11 个关键年份；不同资料口径略有差异，只看量级'],
+    ['装机结构', '公开年度数字取整', '2010–2024 共 5 个关键年份；火电 / 水电核电 / 风电光伏三层相加≈总装机'],
     ['能源', '手工整理（示意）', '33 个基地、6 条跨区通道；占比取公开资料的量级']
   ];
   const dataMethods = [
@@ -645,6 +646,21 @@ const provinces = [
     { year: 2023, hsr: 4.50, total: 15.90, note: '贵南、福厦等沿海与西南通道贯通' },
     { year: 2024, hsr: 4.80, total: 16.20, note: '高铁占铁路营业里程约三成' }
   ];
+
+  // 全国发电装机容量（亿千瓦，年底数），分三块：火电 / 水电与核电 / 风电与光伏。
+  // 三项相加 ≈ 当年总装机；取公开年度数字并取整，不同资料口径略有差异，只看量级与结构变化。
+  const energyHistory = [
+    { year: 2010, thermal: 7.07, hydroNuclear: 2.24, windSolar: 0.34, note: '水电 2.1 亿千瓦，风电光伏刚起步' },
+    { year: 2015, thermal: 9.90, hydroNuclear: 3.47, windSolar: 1.71, note: '风电 1.3 亿、光伏 0.4 亿千瓦' },
+    { year: 2020, thermal: 12.45, hydroNuclear: 4.20, windSolar: 5.34, note: '光伏 2.5 亿、风电 2.8 亿千瓦' },
+    { year: 2022, thermal: 13.32, hydroNuclear: 4.69, windSolar: 7.58, note: '非化石装机占比接近一半' },
+    { year: 2024, thermal: 14.44, hydroNuclear: 4.97, windSolar: 14.08, note: '风光合计约 14 亿千瓦，占总装机四成以上' }
+  ];
+  const energyStack = {
+    thermal: { name: '火电', color: '#7d838c' },
+    hydroNuclear: { name: '水电核电', color: '#4c9ec4' },
+    windSolar: { name: '风电光伏', color: '#6fbf9c' }
+  };
 
   const railLines = [
     { name: '京沪高铁', kind: 'hsd', open: 2011, note: '北京—天津—济南—南京—上海，纵贯东部最繁忙的走廊。', path: [[116.41, 39.90], [117.20, 39.13], [117.00, 36.65], [118.80, 32.06], [121.47, 31.23]] },
@@ -754,5 +770,6 @@ const provinces = [
   return { regions, steps, climates, provinces, rivers, mountains, lines, profile, landforms, extremes, neighbors, facts, notes, cities, crops, agriLine, stations, isoLevels, precipStations, precipLevels,
     railLines,
     railHistory, railHubs, ports, railKind: RAIL_KIND, energyBases, energyType: ENERGY_TYPE, energyRoutes, channelKind: CHANNEL_KIND,
+    energyHistory, energyStack,
     dataRows, dataMethods, dataLimits };
 })();

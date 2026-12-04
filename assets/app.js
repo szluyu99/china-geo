@@ -45,6 +45,7 @@
     selectedInfra: null,   // 交通/能源：{kind, name}
     hoverInfra: null,
     railYear: null,   // 高铁里程时间轴：null = 最新一年
+    energyYear: null, // 能源装机时间轴：null = 最新一年
     selectedRiver: null,
     highlightClimate: null,
     hi: null,
@@ -211,6 +212,9 @@
     if (state.railYear != null && (C.railHistory || []).length && state.railYear !== C.railHistory.length - 1) {
       q.set('ry', String((C.railHistory[state.railYear] || {}).year || ''));
     }
+    if (state.energyYear != null && (C.energyHistory || []).length && state.energyYear !== C.energyHistory.length - 1) {
+      q.set('ey', String((C.energyHistory[state.energyYear] || {}).year || ''));
+    }
     if (CMP_PAIR) {
       const ab = CMP_PAIR.split('|');
       q.set('cmp', ab[0]); q.set('vs', ab[1] || '');
@@ -239,6 +243,11 @@
       const k0 = C.railHistory.findIndex((d) => String(d.year) === ry);
       if (k0 >= 0) state.railYear = k0;
     }
+    const ey = q.get('ey');
+    if (ey && C.energyHistory && C.energyHistory.length) {
+      const k1 = C.energyHistory.findIndex((d) => String(d.year) === ey);
+      if (k1 >= 0) state.energyYear = k1;
+    }
     const cmp = q.get('cmp'), vs = q.get('vs');
     if (cmp && vs && PROV_BY_NAME[cmp] && PROV_BY_NAME[vs]) openCompare(cmp, vs);
     else if (cmp && PROV_BY_NAME[cmp]) { state.compare = cmp; syncCompareHint(); }
@@ -263,8 +272,9 @@
         focusCoords(m.coord[0], m.coord[1], 2.4, 0);
       }
     }
-    // ry= 是后写的：setTab 已经把面板画成「最新一年」了，这里要补画一次，否则滑块与地图对不上
+    // ry= / ey= 是后写的：setTab 已经把面板画成「最新一年」了，这里要补画一次，否则滑块与地图对不上
     if (state.railYear != null && state.tab === 'transport') renderPanel();
+    if (state.energyYear != null && state.tab === 'energy') renderPanel();
     requestDraw();
     syncURL();
   }
@@ -1797,6 +1807,8 @@
   const E_TYPE = C.energyType || {};
   const E_ROUTES = C.energyRoutes || [];
   const CH_KIND = C.channelKind || {};
+  const E_HISTORY = C.energyHistory || [];
+  const E_STACK = C.energyStack || {};
 
   function infraPix(lon, lat) {
     const [wx, wy] = albers(lon, lat);
@@ -1810,6 +1822,23 @@
     if (!H.length) return 9999;
     const i = state.railYear == null ? H.length - 1 : Math.max(0, Math.min(H.length - 1, state.railYear));
     return H[i].year;
+  }
+
+  // 能源时间轴：当前选中的年份与风光基地的淡出系数
+  function energyIdx() {
+    if (!E_HISTORY.length) return -1;
+    return state.energyYear == null ? E_HISTORY.length - 1
+      : Math.max(0, Math.min(E_HISTORY.length - 1, state.energyYear));
+  }
+  const energyTotal = (d) => d.thermal + d.hydroNuclear + d.windSolar;
+  function energyYearAlpha(b) {
+    if (b.type !== 'wind' || !E_HISTORY.length) return 1;
+    const i = energyIdx();
+    if (i < 0) return 1;
+    const d = E_HISTORY[i], last = E_HISTORY[E_HISTORY.length - 1];
+    const share = d.windSolar / Math.max(0.01, energyTotal(d));
+    const lastShare = last.windSolar / Math.max(0.01, energyTotal(last));
+    return 0.3 + 0.7 * clamp(share / Math.max(0.01, lastShare), 0, 1);
   }
 
   function infraOn(kind) {
@@ -1917,7 +1946,7 @@
       const hi = state.hoverInfra === 'base:' + b.name
         || (state.selectedInfra && state.selectedInfra.kind === 'base' && state.selectedInfra.name === b.name);
       const rr = (hi ? 6.0 : 4.4) / k;
-      ctx.globalAlpha = infraDim('etype', b.type) * (hi ? 1 : 0.92);
+      ctx.globalAlpha = infraDim('etype', b.type) * (hi ? 1 : 0.92) * energyYearAlpha(b);
       ctx.beginPath();
       ctx.arc(x, y, rr, 0, Math.PI * 2);
       ctx.fillStyle = t.color;
@@ -3432,6 +3461,94 @@
     }
   }
 
+  // 能源装机时间轴：2010 → 2024，火电 / 水电核电 / 风电光伏 的分层柱
+  const ETW = 320, ETHT = 104, ETPL = 8, ETPR = 8, ETPT = 10, ETPB = 22;
+  const etIdx = () => {
+    if (!E_HISTORY.length) return -1;
+    return state.energyYear == null ? E_HISTORY.length - 1
+      : Math.max(0, Math.min(E_HISTORY.length - 1, state.energyYear));
+  };
+
+  function energyTimeHTML() {
+    const H = E_HISTORY;
+    if (H.length < 3) return '';
+    const cur = etIdx();
+    const max = Math.max(...H.map(energyTotal), 0.01);
+    const baseY = ETHT - ETPB, topY = ETPT;
+    const plotH = baseY - topY;
+    const step = (ETW - ETPL - ETPR) / H.length;
+    const barW = Math.min(38, step * 0.56);
+    const keys = Object.keys(E_STACK);
+    const bars = H.map((d, i) => {
+      const x = ETPL + i * step + (step - barW) / 2;
+      let y = baseY;
+      const segs = keys.map((k) => {
+        const h = (d[k] / max) * plotH;
+        y -= h;
+        return `<rect class="et-seg" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" fill="${E_STACK[k].color}"/>`;
+      }).join('');
+      const total = energyTotal(d);
+      return `<g class="et-bar${i === cur ? ' is-on' : ''}" data-ey="${i}" role="img"
+        opacity="${i === cur ? 1 : 0.45}" aria-label="${d.year} 年总装机 ${total.toFixed(1)} 亿千瓦">
+        <rect class="et-hit" x="${(x - 2).toFixed(1)}" y="${topY}" width="${(barW + 4).toFixed(1)}" height="${plotH}" fill="transparent"/>
+        ${segs}
+        <text class="et-t${i === cur ? ' is-on' : ''}" x="${(x + barW / 2).toFixed(1)}" y="${ETHT - 7}" text-anchor="middle">${d.year}</text>
+      </g>`;
+    }).join('');
+    return `<div class="rt is-energy" id="energyTime">
+      <h3>全国发电装机，2010 → 2024</h3>
+      <div class="rt-sub">装机容量（亿千瓦，年底数）· 三层从下到上：火电 / 水电核电 / 风电光伏</div>
+      <svg class="et-chart" viewBox="0 0 ${ETW} ${ETHT}" width="100%" height="${ETHT}" role="img"
+        aria-label="全国发电装机从 2010 年的 ${energyTotal(H[0]).toFixed(1)} 亿千瓦增长到 ${energyTotal(H[H.length - 1]).toFixed(1)} 亿千瓦，风电光伏占比重明显上升">
+        <line class="rt-axis" x1="${ETPL}" y1="${baseY}" x2="${ETW - ETPR}" y2="${baseY}"></line>
+        ${bars}
+      </svg>
+      <div class="et-keys">${keys.map((k) => `<span><i style="background:${E_STACK[k].color}"></i>${esc(E_STACK[k].name)}</span>`).join('')}</div>
+      <input class="rt-slider" type="range" min="0" max="${H.length - 1}" step="1" value="${cur}"
+        style="--rt-p:${(cur / Math.max(1, H.length - 1) * 100).toFixed(1)}%"
+        aria-label="选择年份看全国装机结构；早年风电光伏基地会变淡" />
+      <div class="rt-read">${etReadHTML(cur)}</div>
+      <div class="rt-note">拖到 2010：地图上风电光伏基地会变淡——那一年风光装机只有 2024 年的几十分之一，基地是「资源禀赋」，不是当年的装机量。</div>
+    </div>`;
+  }
+
+  function etReadHTML(i) {
+    const H = E_HISTORY;
+    if (!H.length) return '';
+    const d = H[Math.max(0, Math.min(H.length - 1, i))];
+    const first = H[0];
+    const total = energyTotal(d);
+    const nonFossil = d.hydroNuclear + d.windSolar;
+    const span = d.year - first.year;
+    const per = span > 0 ? (energyTotal(d) - energyTotal(first)) / span : 0;
+    return `<b>${d.year} 年底</b> 总装机 ${total.toFixed(1)} 亿千瓦 · 非化石 ${nonFossil.toFixed(1)} 亿（${(nonFossil / total * 100).toFixed(0)}%）
+      · 风光 ${d.windSolar.toFixed(1)} 亿（${(d.windSolar / total * 100).toFixed(0)}%）`
+      + `<span class="rt-per">火电 ${d.thermal.toFixed(1)} 亿 · 水电核电 ${d.hydroNuclear.toFixed(1)} 亿`
+      + (span > 0 ? ` · 2010 年以来年均新增 ${per.toFixed(2)} 亿千瓦` : '') + '</span>'
+      + `<span class="rt-note-line">${esc(d.note)}</span>`;
+  }
+
+  function etSync() {
+    if (!E_HISTORY.length) return;
+    const cur = etIdx();
+    const box = document.getElementById('energyTime');
+    if (!box) return;
+    const rd = box.querySelector('.rt-read');
+    if (rd) rd.innerHTML = etReadHTML(cur);
+    box.querySelectorAll('.et-bar').forEach((g) => {
+      const on = +g.dataset.ey === cur;
+      g.classList.toggle('is-on', on);
+      g.setAttribute('opacity', on ? '1' : '0.45');
+    });
+    box.querySelectorAll('.et-t').forEach((t, i) => t.classList.toggle('is-on', i === cur));
+    const sl = box.querySelector('.rt-slider');
+    if (sl) {
+      if (+sl.value !== cur) sl.value = cur;
+      const pct = (cur / Math.max(1, E_HISTORY.length - 1)) * 100;
+      sl.style.setProperty('--rt-p', pct.toFixed(1) + '%');
+    }
+  }
+
   function renderTransport() {
     const k = baseS * state.view.k;
     const hsd = RAIL_LINES.filter((l) => l.kind === 'hsd').length;
@@ -3483,11 +3600,12 @@
       <div class="note-box"><b>为什么港口都在北边？</b>不是的——大连、天津、青岛在渤海与黄海，上海往南还有宁波舟山、厦门、深圳、湛江。港口的位置取决于「背后有没有大河或铁路把货送过来」，而不只是纬度。</div>
       <p class="panel-foot">铁路里程与港口吞吐量为公开的量级说法；本图只画走向与位置，不作为运营依据。</p>`;
 
-    const rtsl = panel.querySelector('.rt-slider');
+    const rtsl = panel.querySelector('#railTime .rt-slider');
     if (rtsl) rtsl.oninput = () => {
       state.railYear = +rtsl.value;
       rtSync();
       requestDraw();
+      syncURL();
     };
 
     panel.querySelectorAll('[data-rail]').forEach((b) => {
@@ -3525,6 +3643,7 @@
         <div class="stat"><span class="k">本图基地</span><span class="v">${E_BASES.length}<small>个</small></span></div>
         <div class="stat"><span class="k">跨区通道</span><span class="v">${E_ROUTES.length}<small>条</small></span></div>
       </div>
+      ${energyTimeHTML()}
       <div class="rule"></div>
       <h3>点类型只看这一类</h3>
       <div class="chips infra-chips">
@@ -3567,6 +3686,21 @@
         const t = b.dataset.etype || null;
         state.hi = t ? { kind: 'etype', key: t } : null;
         renderLegend(); renderPanel(); requestDraw();
+      };
+    });
+    const etsl = panel.querySelector('#energyTime .rt-slider');
+    if (etsl) etsl.oninput = () => {
+      state.energyYear = +etsl.value;
+      etSync();
+      requestDraw();
+      syncURL();
+    };
+    panel.querySelectorAll('#energyTime .et-bar').forEach((g) => {
+      g.onclick = () => {
+        state.energyYear = +g.dataset.ey;
+        etSync();
+        requestDraw();
+        syncURL();
       };
     });
     panel.querySelectorAll('[data-base]').forEach((b) => {

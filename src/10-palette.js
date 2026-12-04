@@ -146,6 +146,9 @@
     if (state.railYear != null && (C.railHistory || []).length && state.railYear !== C.railHistory.length - 1) {
       q.set('ry', String((C.railHistory[state.railYear] || {}).year || ''));
     }
+    if (state.energyYear != null && (C.energyHistory || []).length && state.energyYear !== C.energyHistory.length - 1) {
+      q.set('ey', String((C.energyHistory[state.energyYear] || {}).year || ''));
+    }
     if (CMP_PAIR) {
       const ab = CMP_PAIR.split('|');
       q.set('cmp', ab[0]); q.set('vs', ab[1] || '');
@@ -174,6 +177,11 @@
       const k0 = C.railHistory.findIndex((d) => String(d.year) === ry);
       if (k0 >= 0) state.railYear = k0;
     }
+    const ey = q.get('ey');
+    if (ey && C.energyHistory && C.energyHistory.length) {
+      const k1 = C.energyHistory.findIndex((d) => String(d.year) === ey);
+      if (k1 >= 0) state.energyYear = k1;
+    }
     const cmp = q.get('cmp'), vs = q.get('vs');
     if (cmp && vs && PROV_BY_NAME[cmp] && PROV_BY_NAME[vs]) openCompare(cmp, vs);
     else if (cmp && PROV_BY_NAME[cmp]) { state.compare = cmp; syncCompareHint(); }
@@ -198,8 +206,9 @@
         focusCoords(m.coord[0], m.coord[1], 2.4, 0);
       }
     }
-    // ry= 是后写的：setTab 已经把面板画成「最新一年」了，这里要补画一次，否则滑块与地图对不上
+    // ry= / ey= 是后写的：setTab 已经把面板画成「最新一年」了，这里要补画一次，否则滑块与地图对不上
     if (state.railYear != null && state.tab === 'transport') renderPanel();
+    if (state.energyYear != null && state.tab === 'energy') renderPanel();
     requestDraw();
     syncURL();
   }

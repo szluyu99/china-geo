@@ -1279,3 +1279,15 @@ body[data-tab="energy"] .layers label.lyr-energy { display: flex; }
 .rt-per { display: block; color: var(--ink-3); font-size: 10.5px; }
 .rt-note-line { display: block; color: var(--ink-2); font-size: 10.5px; margin-top: 3px; }
 .rt-note { font-size: 10px; line-height: 1.55; color: var(--ink-3); margin-top: 5px; }
+
+/* ---- 能源装机时间轴（能源视图） ---- */
+.rt.is-energy { margin-top: 14px; }
+.et-chart { display: block; width: 100%; overflow: visible; }
+.et-seg { shape-rendering: crispEdges; }
+.et-bar { cursor: pointer; transition: opacity 0.18s ease; }
+.et-bar:hover { opacity: 1 !important; }
+.et-t { fill: var(--ink-3); font-size: 8.5px; font-family: var(--font-sans); }
+.et-t.is-on { fill: var(--gold); font-weight: 600; }
+.et-keys { display: flex; flex-wrap: wrap; gap: 10px; margin: 2px 0 0; font-size: 10px; color: var(--ink-3); }
+.et-keys span { display: inline-flex; align-items: center; gap: 4px; }
+.et-keys i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }

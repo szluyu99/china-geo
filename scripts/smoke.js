@@ -701,6 +701,41 @@ class CDP {
     ok(en.off >= 5, '能源类型筛选没有把图例置灰', en);
     ok(en.ov === 0 && en.ovX === 0 && en.lyrT === 'none' && en.lyrE !== 'none', '能源视图布局或图层可见性不对', en);
 
+    // 能源装机时间轴：柱子、读数、滑块写回状态、选中柱高亮
+    const et = await cdp.eval(`
+      document.querySelector('#tabs .tab[data-tab="energy"]').click();
+      await new Promise((r) => setTimeout(r, 500));
+      document.querySelectorAll('[data-etype]').forEach((b) => { if (b.dataset.etype === '') b.click(); });
+      await new Promise((r) => setTimeout(r, 350));
+      const box = document.querySelector('#energyTime');
+      if (!box) return { ok: false };
+      const bars = box.querySelectorAll('.et-bar').length;
+      const read0 = box.querySelector('.rt-read').textContent;
+      const sl = box.querySelector('.rt-slider');
+      sl.value = 0; sl.oninput();
+      await new Promise((r) => setTimeout(r, 450));
+      const readEarly = box.querySelector('.rt-read').textContent;
+      const ey0 = window.__DBG.state.energyYear;
+      const on0 = box.querySelector('.et-bar[data-ey="0"]').getAttribute('opacity');
+      const off4 = box.querySelector('.et-bar[data-ey="4"]').getAttribute('opacity');
+      sl.value = sl.max; sl.oninput();
+      return { ok: true, bars, read0, readEarly, ey0, on0, off4, eyLast: window.__DBG.state.energyYear };
+    `);
+    ok(et.ok && et.bars === 5, '能源装机时间轴没有画出来', et);
+    ok(/亿千瓦/.test(et.read0) && /非化石/.test(et.read0) && /风光/.test(et.read0), '能源装机时间轴读数不完整', et.read0);
+    ok(et.ey0 === 0 && /2010 年底/.test(et.readEarly), '能源时间轴滑块没有写回状态或读数没更新', et);
+    ok(parseFloat(et.on0) === 1 && parseFloat(et.off4) < 1, '能源时间轴选中柱没有高亮', et);
+
+    // 深链接：?tab=energy&ey=2010 应直接停在 2010 年
+    await cdp.send('Page.navigate', { url: target.split('?')[0] + '?tab=energy&ey=2010' });
+    await cdp.waitFor('window.__DBG && window.__DBG.state.tab === "energy"', 20000);
+    await sleep(600);
+    const eyDeep = await cdp.eval(`
+      const box = document.querySelector('#energyTime');
+      return { ey: window.__DBG.state.energyYear, read: box ? box.querySelector('.rt-read').textContent : '' };
+    `);
+    ok(eyDeep.ey === 0 && /2010 年底/.test(eyDeep.read), '深链接 ey 没生效', eyDeep);
+
     ok(cdp.errors.length === 0, '控制台有报错', cdp.errors.slice(0, 3));
   } catch (e) {
     fails.push(e.message);

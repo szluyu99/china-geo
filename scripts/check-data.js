@@ -273,6 +273,26 @@ for (const r of routes) {
 for (const t of Object.keys(C.energyType || {})) {
   ok(bases.some((b) => b.type === t), `能源类型没有实例：${t}`);
 }
+// 能源装机时间轴：年份递增、三层加总、非化石占比上升
+const EH = C.energyHistory || [];
+ok(EH.length >= 3, `装机年份点偏少：${EH.length}（应 ≥3）`);
+ok(!!(C.energyStack && C.energyStack.thermal && C.energyStack.hydroNuclear && C.energyStack.windSolar), 'energyStack 缺三层定义');
+let lastYear = -1, lastNonFossilShare = -1;
+for (const d of EH) {
+  ok(Number.isInteger(d.year) && d.year > 2000 && d.year <= 2030, `装机年份异常：${d.year}`);
+  for (const k of ['thermal', 'hydroNuclear', 'windSolar']) {
+    ok(Number.isFinite(d[k]) && d[k] > 0, `装机分项异常：${d.year} ${k} ${d[k]}`);
+  }
+  const total = d.thermal + d.hydroNuclear + d.windSolar;
+  ok(total > 5 && total < 45, `装机总量异常：${d.year} ${total.toFixed(2)} 亿千瓦`);
+  const share = (d.hydroNuclear + d.windSolar) / total;
+  ok(share > 0.15 && share < 0.75, `非化石占比异常：${d.year} ${(share * 100).toFixed(0)}%`);
+  ok(share >= lastNonFossilShare, `非化石占比应逐年上升：${d.year}`);
+  ok(d.year > lastYear, `装机年份应递增：${d.year}`);
+  ok(typeof d.note === 'string' && d.note.length >= 4, `装机缺说明：${d.year}`);
+  lastYear = d.year; lastNonFossilShare = share;
+}
+ok(EH[EH.length - 1].windSolar / EH[0].windSolar > 15, '风电光伏 2010→末年的增长倍数偏小，量级可能不对');
 
 const kb = (fs.statSync(path.join(root, 'assets/geo.js')).size / 1024).toFixed(0);
 if (fails.length) {

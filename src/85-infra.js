@@ -11,6 +11,8 @@
   const E_TYPE = C.energyType || {};
   const E_ROUTES = C.energyRoutes || [];
   const CH_KIND = C.channelKind || {};
+  const E_HISTORY = C.energyHistory || [];
+  const E_STACK = C.energyStack || {};
 
   function infraPix(lon, lat) {
     const [wx, wy] = albers(lon, lat);
@@ -24,6 +26,23 @@
     if (!H.length) return 9999;
     const i = state.railYear == null ? H.length - 1 : Math.max(0, Math.min(H.length - 1, state.railYear));
     return H[i].year;
+  }
+
+  // 能源时间轴：当前选中的年份与风光基地的淡出系数
+  function energyIdx() {
+    if (!E_HISTORY.length) return -1;
+    return state.energyYear == null ? E_HISTORY.length - 1
+      : Math.max(0, Math.min(E_HISTORY.length - 1, state.energyYear));
+  }
+  const energyTotal = (d) => d.thermal + d.hydroNuclear + d.windSolar;
+  function energyYearAlpha(b) {
+    if (b.type !== 'wind' || !E_HISTORY.length) return 1;
+    const i = energyIdx();
+    if (i < 0) return 1;
+    const d = E_HISTORY[i], last = E_HISTORY[E_HISTORY.length - 1];
+    const share = d.windSolar / Math.max(0.01, energyTotal(d));
+    const lastShare = last.windSolar / Math.max(0.01, energyTotal(last));
+    return 0.3 + 0.7 * clamp(share / Math.max(0.01, lastShare), 0, 1);
   }
 
   function infraOn(kind) {
@@ -131,7 +150,7 @@
       const hi = state.hoverInfra === 'base:' + b.name
         || (state.selectedInfra && state.selectedInfra.kind === 'base' && state.selectedInfra.name === b.name);
       const rr = (hi ? 6.0 : 4.4) / k;
-      ctx.globalAlpha = infraDim('etype', b.type) * (hi ? 1 : 0.92);
+      ctx.globalAlpha = infraDim('etype', b.type) * (hi ? 1 : 0.92) * energyYearAlpha(b);
       ctx.beginPath();
       ctx.arc(x, y, rr, 0, Math.PI * 2);
       ctx.fillStyle = t.color;
