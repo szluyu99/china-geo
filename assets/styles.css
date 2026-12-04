@@ -40,6 +40,14 @@
   --font-display: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
+  /* 旧样式里引用过但没定义的别名：统一指向现有的三级文字色，避免 var() 落空 */
+  --font-body: var(--font-sans);
+  --text: var(--ink);
+  --ink-2: var(--ink-soft);
+  --ink-3: var(--dim);
+  --ink-faint: var(--dim);
+  --faint: var(--dim);
+  --surface-2: rgb(var(--surface-rgb) / 0.9);
 }
 
 * { box-sizing: border-box; }
