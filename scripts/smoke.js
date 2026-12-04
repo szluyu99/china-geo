@@ -923,6 +923,22 @@ class CDP {
     ok(/人往哪里走/.test(tour.title5) && tour.fill === 'popchg', '导览第五步没有切到人口着色', tour);
     ok(tour.on === false, '跳过导览后提示没有关闭', tour);
 
+    // 响应式：1280 / 1024 两档不横向溢出，标签不重叠
+    const widths = [];
+    for (const w of [1280, 1024]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+      await sleep(800);
+      const o = await cdp.eval(`return { ovX: document.documentElement.scrollWidth - window.innerWidth, ov: __DBG.overlaps().n, tabs: document.querySelectorAll('#tabs .tab').length }`);
+      widths.push({ w, ...o });
+    }
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    await sleep(400);
+    for (const r of widths) {
+      ok(r.ovX <= 1, `${r.w}px 下出现横向溢出 ${r.ovX}px`, r);
+      ok(r.ov === 0, `${r.w}px 下标签重叠 ${r.ov} 处`, r);
+      ok(r.tabs === 9, `${r.w}px 下视图标签数量不对`, r);
+    }
+
     ok(cdp.errors.length === 0, '控制台有报错', cdp.errors.slice(0, 3));
   } catch (e) {
     fails.push(e.message);

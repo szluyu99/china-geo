@@ -209,7 +209,7 @@
     if (state.selectedMountain) q.set('mountain', state.selectedMountain);
     if (state.iso) q.set('iso', state.iso);
     if (state.bubble) q.set('bubble', state.bubble);
-    if (state.fill === 'popchg') q.set('fill', 'popchg');
+    if (state.fill === 'popchg' && state.tab === 'explore') q.set('fill', 'popchg');
     if (state.railYear != null && (C.railHistory || []).length && state.railYear !== C.railHistory.length - 1) {
       q.set('ry', String((C.railHistory[state.railYear] || {}).year || ''));
     }
@@ -286,7 +286,7 @@
     if (state.railYear != null && state.tab === 'transport') renderPanel();
     if (state.energyYear != null && state.tab === 'energy') renderPanel();
     // fill= 同样要压过 setTab 的预设着色
-    if (q.get('fill') === 'popchg') {
+    if (q.get('fill') === 'popchg' && (!q.get('tab') || q.get('tab') === 'explore')) {
       state.fill = 'popchg';
       syncControls();
       if (!state.selected && !state.selectedRiver && !state.selectedMountain && !state.selectedInfra) renderPanel();
@@ -3964,7 +3964,7 @@
      知识速记
      ------------------------------------------------------------ */
   /* ------------------------------------------------------------
-     速记页的四张示意图：共用一条真实国界轮廓，叠加不同的线
+     速记页的示意图：前四张共用一条真实国界轮廓，第五张是资源—工业—消费流向
      ------------------------------------------------------------ */
   const FIGS = (() => {
     const W = 300, H = 182, pad = 9;
