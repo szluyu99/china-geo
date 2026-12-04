@@ -53,11 +53,14 @@
   function syncCompareHint() {
     const el = $('#cmpHint');
     if (!el) return;
-    if (state.compare) {
-      el.innerHTML = `对比模式：已选 <b>${esc(state.compare)}</b>，再点一个省 <button class="cmp-cancel" data-cmp-cancel>取消</button>`;
+    const parts = state.compare ? String(state.compare).split('|').filter(Boolean) : [];
+    if (parts.length) {
+      el.innerHTML = parts.length >= 2
+        ? `对比模式：已选 <b>${parts.map(esc).join('、')}</b>，再点一个省加入对比 <button class="cmp-cancel" data-cmp-cancel>取消</button>`
+        : `对比模式：已选 <b>${esc(parts[0])}</b>，再点一个省 <button class="cmp-cancel" data-cmp-cancel>取消</button>`;
       el.classList.add('is-on');
       const b = el.querySelector('[data-cmp-cancel]');
-      if (b) b.onclick = () => { state.compare = null; syncCompareHint(); };
+      if (b) b.onclick = () => { state.compare = null; syncCompareHint(); syncURL(); };
     } else {
       el.classList.remove('is-on');
       el.innerHTML = '';
@@ -126,7 +129,8 @@
   const provRivers = (name) => (geoGroups().rivers.get(name) || []).join('、') || '—';
   const provMountains = (name) => (geoGroups().mts.get(name) || []).join('、') || '—';
 
-  function openCompare(a, b) {
+  function openCompare(a, b, c) {
+    if (c) return openCompare3(a, b, c);
     const pa = PROV_BY_NAME[a], pb = PROV_BY_NAME[b];
     const dlg = $('#cmp');
     const box = $('#cmpBox');
@@ -187,13 +191,85 @@
         <div class="cmp-line"><span>${esc(pb.name)}</span><b>${sb.name.replace('阶梯','')}</b><span>·</span><span>${esc(cb.name)}</span><span>·</span><span>${esc(pb.crop || '—')}</span></div>
         <div class="cmp-note">${areaTxt}；${popTxt}。<br/><span class="cmp-caveat">河流按图谱收录的 ${C.rivers.length} 条、山脉按 ${C.mountains.length} 座归属；未收录的支流不列。</span></div>
       </div>
+      <button class="cmp-add" data-cmp-add>再加入一个省对比</button>
       <button class="cmp-close" data-cmp-close>关闭</button>`;
     CMP_PAIR = a + '|' + b;
     const close = box.querySelector('[data-cmp-close]');
     if (close) close.onclick = () => { CMP_PAIR = null; dlg.close(); syncURL(); };
+    const add = box.querySelector('[data-cmp-add]');
+    if (add) add.onclick = () => {
+      CMP_PAIR = null;
+      dlg.close();
+      state.compare = a + '|' + b;
+      syncCompareHint();
+      syncURL();
+      showTip(window.innerWidth / 2, 96, '对比模式', [a + '、' + b + ' → 再点一个省']);
+    };
     if (dlg.showModal) dlg.showModal();
     syncURL();
     // 点遮罩关闭
+    dlg.onclick = (e) => { if (e.target === dlg) { CMP_PAIR = null; dlg.close(); syncURL(); } };
+  }
+
+  /* 三列对比：同一张表里并排三个省，条长统一按三者的最大值归一 */
+  function openCompare3(a, b, c) {
+    const names = [a, b, c];
+    const ps = names.map((n) => PROV_BY_NAME[n]);
+    const dlg = $('#cmp');
+    const box = $('#cmpBox');
+    if (!dlg || !box || ps.some((p) => !p) || new Set(names).size !== 3) return;
+    const rs = ps.map(provinceRanks);
+    const CLS = ['', 'is-b', 'is-c'];
+    const rows = [];
+    const row = (label, vals, ns, bars) => {
+      const mx = Math.max(...bars) || 1;
+      const cells = ps.map((p, i) =>
+        `<div class="cmp-cell ${CLS[i]}"><span class="cmp-n">${ns[i]}</span><span class="cmp-v">${vals[i]}</span>` +
+        `<span class="cmp-bar"><span class="cmp-fill ${['a', 'b', 'c'][i]}" style="width:${clamp(bars[i] / mx * 100, 1.5, 100)}%"></span></span></div>`).join('');
+      rows.push(`<div class="cmp-row is-three"><div class="cmp-lab3">${label}</div>${cells}</div>`);
+    };
+    row('面积', ps.map((p) => p.area + ' 万 km²'), rs.map((r) => '全国第 ' + r.area), ps.map((p) => p.area));
+    row('常住人口', ps.map((p) => fmt(p.pop) + ' 万'), rs.map((r) => '全国第 ' + r.pop), ps.map((p) => p.pop));
+    row('人口密度', rs.map((r) => fmt(r.density) + ' 人/km²'), rs.map((r) => '全国第 ' + r.densityRank), rs.map((r) => r.density));
+    row('面积占国土', ps.map((p) => (p.area / 960 * 100).toFixed(2) + '%'), ps.map(() => ''), ps.map((p) => p.area));
+    row('人口占全国', ps.map((p) => (p.pop / 141178 * 100).toFixed(1) + '%'), ps.map(() => ''), ps.map((p) => p.pop));
+    const textRow = (label, vals) => rows.push(
+      `<div class="cmp-row is-three is-text"><div class="cmp-lab3">${label}</div>` +
+      vals.map((v) => `<div class="cmp-cell"><span class="cmp-n cmp-long">${esc(v)}</span></div>`).join('') + '</div>');
+    const deltaTxt = (pp) => {
+      const base = pp.pop2010;
+      if (!base) return '—';
+      const d = pp.pop - base, pct = (pp.pop / base - 1) * 100;
+      const sign = d > 0 ? '+' : (d < 0 ? '−' : '');
+      return `${sign}${fmt(Math.abs(d))} 万（${sign}${Math.abs(pct).toFixed(1)}%）`;
+    };
+    if (ps.some((p) => p.pop2010)) textRow('人口变化 10 年', ps.map(deltaTxt));
+    textRow('主要河流', ps.map((p) => provRivers(p.name)));
+    textRow('主要山脉', ps.map((p) => provMountains(p.name)));
+    const maxMin = (key) => {
+      const sorted = ps.slice().sort((x, y) => y[key] - x[key]);
+      return { max: sorted[0], min: sorted[2] };
+    };
+    const am = maxMin('area'), pm = maxMin('pop');
+    const areaTxt = `面积最大的是 ${esc(am.max.name)}（${am.max.area} 万 km²），最小的是 ${esc(am.min.name)}（${am.min.area} 万 km²）`;
+    const popTxt = `人口最多的是 ${esc(pm.max.name)}（${fmt(pm.max.pop)} 万），最少的是 ${esc(pm.min.name)}（${fmt(pm.min.pop)} 万）`;
+    box.innerHTML = `
+      <div class="cmp-head is-three">
+        ${ps.map((p, i) =>
+          `<div class="cmp-side ${CLS[i]}"><div class="cmp-mark">${esc(p.short)}</div><div class="cmp-name">${esc(p.name)}</div>${outlineSvg(p)}</div>`
+        ).join('<div class="cmp-vs">对比</div>')}
+      </div>
+      <div class="cmp-rows">${rows.join('')}</div>
+      <div class="cmp-foot">
+        ${ps.map((p) => `<div class="cmp-line"><span>${esc(p.name)}</span><b>${STEP[p.step].name.replace('阶梯', '')}</b><span>·</span><span>${esc(CLIM[p.climate].name)}</span><span>·</span><span>${esc(p.crop || '—')}</span></div>`).join('')}
+        <div class="cmp-note">${areaTxt}；${popTxt}。<br/><span class="cmp-caveat">河流按图谱收录的 ${C.rivers.length} 条、山脉按 ${C.mountains.length} 座归属；未收录的支流不列。</span></div>
+      </div>
+      <button class="cmp-close" data-cmp-close>关闭</button>`;
+    CMP_PAIR = names.join('|');
+    const close = box.querySelector('[data-cmp-close]');
+    if (close) close.onclick = () => { CMP_PAIR = null; dlg.close(); syncURL(); };
+    if (dlg.showModal) dlg.showModal();
+    syncURL();
     dlg.onclick = (e) => { if (e.target === dlg) { CMP_PAIR = null; dlg.close(); syncURL(); } };
   }
 

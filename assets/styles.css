@@ -1212,6 +1212,26 @@ dialog#about::backdrop { background: rgb(0 0 0 / 0.55); backdrop-filter: blur(2p
 .iso-note { border-left: 2px solid var(--jade); }
 .cmp-caveat { color: var(--dim); font-size: 10.5px; line-height: 1.5; }
 
+/* ---- 三列对比 ---- */
+.cmp-head.is-three { grid-template-columns: 1fr auto 1fr auto 1fr; gap: 4px; }
+.cmp-head.is-three .cmp-side .prov-svg { width: 76px; height: 54px; }
+.cmp-side.is-c .prov-svg path { stroke: rgb(95 182 217 / 0.8); fill: rgb(95 182 217 / 0.15); }
+.cmp-side.is-c .cmp-mark { background: rgb(95 182 217 / 0.16); color: #5fb6d9; border-color: rgb(95 182 217 / 0.42); }
+.cmp-row.is-three { grid-template-columns: 62px repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cmp-lab3 { text-align: left; font-size: 10.5px; color: var(--muted); letter-spacing: .03em; }
+.cmp-row.is-three .cmp-cell,
+.cmp-row.is-three .cmp-cell.is-b { text-align: left; }
+.cmp-row.is-three .cmp-bar { transform: none; }
+.cmp-row.is-three .cmp-v { font-size: 12.5px; }
+.cmp-row.is-text.is-three .cmp-n.cmp-long { font-size: 9.5px; }
+.cmp-fill.c { background: #5fb6d9; }
+.cmp-add {
+  margin-top: 8px; width: 100%; padding: 7px; border-radius: 8px; cursor: pointer;
+  background: rgb(var(--gold-rgb) / 0.1); color: var(--gold); border: 1px solid rgb(var(--gold-rgb) / 0.3);
+  font: inherit; font-size: 12px; letter-spacing: .04em;
+}
+.cmp-add:hover { background: rgb(var(--gold-rgb) / 0.18); }
+
 /* ---------------------------------------------------------------
    交通 / 能源
    --------------------------------------------------------------- */

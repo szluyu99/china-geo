@@ -532,6 +532,56 @@ class CDP {
     ok(cmp.labs.some((t) => /人口变化/.test(t)), '省际对比缺少十年人口变化行：' + cmp.labs.join(','), cmp);
     ok(/\+2,171 万/.test(cmp.note + cmp.longRows.join(' ')), '省际对比的广东十年人口增量不对：' + cmp.note, cmp);
 
+    // 三列对比：两省弹窗里「再加入一个省」→ 点第三个省 → 三列并排
+    const cmp3 = await cdp.eval(`
+      document.querySelector('#cmp').close();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
+      document.querySelector('#tabs .tab[data-tab="explore"]').click();
+      await new Promise((r) => setTimeout(r, 450));
+      const pick = async (lon, lat) => {
+        const p = __DBG.screen(lon, lat), b = document.querySelector('#map').getBoundingClientRect();
+        const o = { clientX: b.left + p[0], clientY: b.top + p[1], bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1 };
+        const c = document.querySelector('#map');
+        c.dispatchEvent(new PointerEvent('pointerdown', o));
+        c.dispatchEvent(new PointerEvent('pointerup', o));
+        await new Promise((r) => setTimeout(r, 380));
+      };
+      await pick(104.07, 30.57);
+      document.querySelector('#cmpProv').click();
+      await pick(113.26, 23.13);
+      await new Promise((r) => setTimeout(r, 450));
+      const addBtn = document.querySelector('[data-cmp-add]');
+      if (addBtn) addBtn.click();
+      await new Promise((r) => setTimeout(r, 250));
+      const hint = document.querySelector('#cmpHint').textContent;
+      await pick(120.15, 30.27);
+      await new Promise((r) => setTimeout(r, 500));
+      return { hasAdd: !!addBtn, open: document.querySelector('#cmp').open, hint,
+        names: [...document.querySelectorAll('#cmp .cmp-name')].map((e) => e.textContent),
+        three: document.querySelectorAll('#cmp .cmp-row.is-three').length,
+        note: (document.querySelector('#cmp .cmp-note') || {}).textContent || '',
+        url: location.search };
+    `);
+    ok(cmp3.hasAdd, '两省对比里没有「再加入一个省」按钮', cmp3);
+    ok(/已选 四川省、广东省/.test(cmp3.hint), '加入第三省后提示文案不对', cmp3.hint);
+    ok(cmp3.open && cmp3.names.join('/') === '四川省/广东省/浙江省', '三列对比没打开或省份不对', cmp3);
+    ok(cmp3.three >= 6, '三列对比的行没有排成三列', cmp3);
+    ok(/面积最大的是/.test(cmp3.note) && /人口最多的是/.test(cmp3.note), '三列对比缺少结论', cmp3);
+    ok(/vs2=/.test(cmp3.url), '三列对比没写进地址栏', cmp3.url);
+
+    // 三列对比深链接
+    await cdp.send('Page.navigate', { url: target.split('?')[0] + '?cmp=' + encodeURIComponent('四川省') + '&vs=' + encodeURIComponent('广东省') + '&vs2=' + encodeURIComponent('浙江省') });
+    await cdp.waitFor('window.__DBG && document.querySelector("#cmp") && document.querySelector("#cmp").open', 20000);
+    await sleep(500);
+    const cmp3deep = await cdp.eval(`
+      const n = document.querySelectorAll('#cmp .cmp-name').length;
+      const names = [...document.querySelectorAll('#cmp .cmp-name')].map((e) => e.textContent).join('/');
+      document.querySelector('#cmp').close();
+      return { n, names };
+    `);
+    ok(cmp3deep.n === 3, '三列对比深链接没生效', cmp3deep);
+
     // 等值线读图说明：切「年降水」后要出现 800 mm / 400 mm 的解读
     const isoNote = await cdp.eval(`
       document.querySelector('#tabs .tab[data-tab="climate"]').click();

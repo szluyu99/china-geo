@@ -341,15 +341,27 @@
       answerByProvince(name);
       return;
     }
-    // 对比模式：第二个省直接开对比表
-    if (state.compare && state.compare !== name && !state.quiz) {
-      const a = state.compare;
-      state.compare = null;
-      syncCompareHint();
-      state.selected = name;
-      renderPanel(); requestDraw(); syncURL();
-      openCompare(a, name);
-      return;
+    // 对比模式：第二个省直接开对比表；已经选了两个，就开三列对比
+    if (state.compare && !state.quiz) {
+      const parts = String(state.compare).split('|').filter(Boolean);
+      if (parts.length >= 2) {
+        if (parts.includes(name)) return;
+        state.compare = null;
+        syncCompareHint();
+        state.selected = name;
+        renderPanel(); requestDraw(); syncURL();
+        openCompare(parts[0], parts[1], name);
+        return;
+      }
+      if (state.compare !== name) {
+        const a = state.compare;
+        state.compare = null;
+        syncCompareHint();
+        state.selected = name;
+        renderPanel(); requestDraw(); syncURL();
+        openCompare(a, name);
+        return;
+      }
     }
     selectProvince(name);
   }

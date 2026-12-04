@@ -152,7 +152,12 @@
     if (CMP_PAIR) {
       const ab = CMP_PAIR.split('|');
       q.set('cmp', ab[0]); q.set('vs', ab[1] || '');
-    } else if (state.compare) q.set('cmp', state.compare);
+      if (ab[2]) q.set('vs2', ab[2]);
+    } else if (state.compare) {
+      const parts = String(state.compare).split('|').filter(Boolean);
+      q.set('cmp', parts[0]);
+      if (parts[1]) q.set('vs', parts[1]);
+    }
     const url = location.pathname + '?' + q.toString() + location.hash;
     try { history.replaceState(null, '', url); } catch (e) { /* file:// 下可能被拒 */ }
   }
@@ -182,9 +187,13 @@
       const k1 = C.energyHistory.findIndex((d) => String(d.year) === ey);
       if (k1 >= 0) state.energyYear = k1;
     }
-    const cmp = q.get('cmp'), vs = q.get('vs');
-    if (cmp && vs && PROV_BY_NAME[cmp] && PROV_BY_NAME[vs]) openCompare(cmp, vs);
-    else if (cmp && PROV_BY_NAME[cmp]) { state.compare = cmp; syncCompareHint(); }
+    const cmp = q.get('cmp'), vs = q.get('vs'), vs2 = q.get('vs2');
+    if (cmp && vs && vs2 && PROV_BY_NAME[cmp] && PROV_BY_NAME[vs] && PROV_BY_NAME[vs2]) openCompare(cmp, vs, vs2);
+    else if (cmp && vs && PROV_BY_NAME[cmp] && PROV_BY_NAME[vs]) openCompare(cmp, vs);
+    else if (cmp && String(cmp).includes('|')) {
+      const parts = String(cmp).split('|').filter((n) => PROV_BY_NAME[n]);
+      if (parts.length) { state.compare = parts.join('|'); syncCompareHint(); }
+    } else if (cmp && PROV_BY_NAME[cmp]) { state.compare = cmp; syncCompareHint(); }
     const river = q.get('river');
     if (river) {
       const r = C.rivers.find((x) => x.name === river);
