@@ -129,6 +129,8 @@
   const provRivers = (name) => (geoGroups().rivers.get(name) || []).join('、') || '—';
   const provMountains = (name) => (geoGroups().mts.get(name) || []).join('、') || '—';
 
+  const cropName = (p) => (CROP_BY_ID[p.crop] || {}).name || '—';
+
   function openCompare(a, b, c) {
     if (c) return openCompare3(a, b, c);
     const pa = PROV_BY_NAME[a], pb = PROV_BY_NAME[b];
@@ -187,8 +189,8 @@
       </div>
       <div class="cmp-rows">${rows.join('')}</div>
       <div class="cmp-foot">
-        <div class="cmp-line"><span>${esc(pa.name)}</span><b>${sa.name.replace('阶梯','')}</b><span>·</span><span>${esc(ca.name)}</span><span>·</span><span>${esc(pa.crop || '—')}</span></div>
-        <div class="cmp-line"><span>${esc(pb.name)}</span><b>${sb.name.replace('阶梯','')}</b><span>·</span><span>${esc(cb.name)}</span><span>·</span><span>${esc(pb.crop || '—')}</span></div>
+        <div class="cmp-line"><span>${esc(pa.name)}</span><b>${sa.name.replace('阶梯','')}</b><span>·</span><span>${esc(ca.name)}</span><span>·</span><span>${esc(cropName(pa))}</span></div>
+        <div class="cmp-line"><span>${esc(pb.name)}</span><b>${sb.name.replace('阶梯','')}</b><span>·</span><span>${esc(cb.name)}</span><span>·</span><span>${esc(cropName(pb))}</span></div>
         <div class="cmp-note">${areaTxt}；${popTxt}。<br/><span class="cmp-caveat">河流按图谱收录的 ${C.rivers.length} 条、山脉按 ${C.mountains.length} 座归属；未收录的支流不列。</span></div>
       </div>
       <button class="cmp-add" data-cmp-add>再加入一个省对比</button>
@@ -261,7 +263,7 @@
       </div>
       <div class="cmp-rows">${rows.join('')}</div>
       <div class="cmp-foot">
-        ${ps.map((p) => `<div class="cmp-line"><span>${esc(p.name)}</span><b>${STEP[p.step].name.replace('阶梯', '')}</b><span>·</span><span>${esc(CLIM[p.climate].name)}</span><span>·</span><span>${esc(p.crop || '—')}</span></div>`).join('')}
+        ${ps.map((p) => `<div class="cmp-line"><span>${esc(p.name)}</span><b>${STEP[p.step].name.replace('阶梯', '')}</b><span>·</span><span>${esc(CLIM[p.climate].name)}</span><span>·</span><span>${esc(cropName(p))}</span></div>`).join('')}
         <div class="cmp-note">${areaTxt}；${popTxt}。<br/><span class="cmp-caveat">河流按图谱收录的 ${C.rivers.length} 条、山脉按 ${C.mountains.length} 座归属；未收录的支流不列。</span></div>
       </div>
       <button class="cmp-close" data-cmp-close>关闭</button>`;

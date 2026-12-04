@@ -622,6 +622,8 @@ class CDP {
         names: [...document.querySelectorAll('#cmp .cmp-name')].map(e => e.textContent).join('/'),
         note: (document.querySelector('#cmp .cmp-note') || {}).textContent || '',
         longRows: [...document.querySelectorAll('#cmp .cmp-long')].map(e => e.textContent),
+        foot: [...document.querySelectorAll('#cmp .cmp-line')].map(e => e.textContent).join('|'),
+        bg: getComputedStyle(dlg).backgroundColor,
         labs: [...document.querySelectorAll('#cmp .cmp-lab')].map(e => e.textContent) };
       dlg.close();
       return out;
@@ -634,6 +636,8 @@ class CDP {
     ok(cmp.longRows.length >= 2 && cmp.longRows.includes('长江'), '省际对比缺少河流/山脉行：' + cmp.longRows.join(','), cmp);
     ok(cmp.labs.some((t) => /人口变化/.test(t)), '省际对比缺少十年人口变化行：' + cmp.labs.join(','), cmp);
     ok(/\+2,171 万/.test(cmp.note + cmp.longRows.join(' ')), '省际对比的广东十年人口增量不对：' + cmp.note, cmp);
+    ok(/水稻/.test(cmp.foot) && !/\brice\b/.test(cmp.foot), '省际对比的作物显示成了英文 id：' + cmp.foot, cmp.foot);
+    ok(!/rgba\(0, 0, 0, 0\)|transparent/.test(cmp.bg), '省际对比弹窗背景是透明的，地图会透过来：' + cmp.bg, cmp.bg);
 
     // 三列对比：两省弹窗里「再加入一个省」→ 点第三个省 → 三列并排
     const cmp3 = await cdp.eval(`

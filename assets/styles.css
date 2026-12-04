@@ -934,12 +934,12 @@ dialog#about {
   padding: 0;
   border: 1px solid rgb(var(--ink-rgb) / 0.16);
   border-radius: 16px;
-  background: rgb(var(--surface-rgb) / 0.98);
+  background: var(--panel-solid);
   color: var(--text);
   box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
   overflow: hidden;
 }
-dialog#about::backdrop { background: rgb(0 0 0 / 0.55); backdrop-filter: blur(2px); }
+dialog#about::backdrop { background: rgb(0 0 0 / 0.55); }
 .about-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 18px 20px 12px;
@@ -1178,11 +1178,11 @@ dialog#about::backdrop { background: rgb(0 0 0 / 0.55); backdrop-filter: blur(2p
 
 #cmp {
   width: min(620px, calc(100vw - 36px)); padding: 0;
-  background: var(--bg-panel); color: var(--ink);
+  background: var(--panel-solid); color: var(--ink);
   border: 1px solid rgb(var(--gold-rgb) / 0.3); border-radius: 14px;
   box-shadow: 0 24px 70px rgb(0 0 0 / 0.5);
 }
-#cmp::backdrop { background: rgb(4 7 10 / 0.62); backdrop-filter: blur(2px); }
+#cmp::backdrop { background: rgb(4 7 10 / 0.62); }
 .cmp-box { padding: 18px 20px 16px; }
 
 .cmp-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
