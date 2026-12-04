@@ -448,6 +448,34 @@ class CDP {
     ok(bub.bubble === 'pop', '气泡图按钮没有生效', bub);
     ok(bub.changed > 3000, '人口气泡图没有画出来', bub);
 
+    // 人口变化着色：地图分档、图例 6 档、面板给出两端、写进地址栏
+    const pop = await cdp.eval(`
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.querySelector('#tabs .tab[data-tab="explore"]').click();
+      await new Promise((r) => setTimeout(r, 400));
+      const c = document.querySelector('#map'), g = c.getContext('2d');
+      const a = g.getImageData(0, 0, c.width, c.height).data;
+      document.querySelector('[data-fill="popchg"]').click();
+      await new Promise((r) => setTimeout(r, 750));
+      const b = g.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 20) n++;
+      return { fill: __DBG.state.fill, changed: n,
+        h2: (document.querySelector('#panel h2') || {}).textContent || '',
+        legend: document.querySelectorAll('#legend .legend-row').length,
+        legendN: [...document.querySelectorAll('#legend .legend-row[data-n]')].reduce((s, e) => s + (+e.dataset.n || 0), 0),
+        firstLeg: (document.querySelector('#legend .legend-row') || {}).textContent || '',
+        lists: document.querySelectorAll('#panel [data-pop]').length,
+        url: location.search };
+    `);
+    ok(pop.fill === 'popchg' && pop.changed > 3000, '人口变化着色没有改变地图', pop);
+    ok(/人往哪里走/.test(pop.h2) && pop.lists >= 10, '人口变化面板没有增速两端列表', pop);
+    ok(pop.legend === 6 && /15%/.test(pop.firstLeg), '人口变化图例不是 6 档', pop);
+    ok(pop.legendN === 34, '人口变化图例的分类计数不对（应有 31 省 + 港澳台）', pop);
+    ok(/fill=popchg/.test(pop.url), '人口变化没写进地址栏', pop);
+    await cdp.eval(`document.querySelector('[data-fill="region"]').click(); return 1;`);
+    await sleep(250);
+
     // 动态层：水系视图两帧之间画面会变
     const anim = await cdp.eval(`
       document.querySelector('#tabs .tab[data-tab="water"]').click();
@@ -688,6 +716,18 @@ class CDP {
     const agri = await cdp.eval(`return { tab: window.__DBG.state.tab, fill: window.__DBG.state.fill, crops: document.querySelectorAll('[data-crop]').length };`);
     ok(agri.tab === 'agri', '深链接 tab=agri 没生效', agri);
     ok(agri.crops >= 5, '农业视图缺少作物按钮', agri);
+
+    // 深链接：人口变化着色
+    await cdp.send('Page.navigate', { url: target.split('?')[0] + '?fill=popchg' });
+    await cdp.waitFor('window.__DBG && window.__DBG.state.fill === "popchg"', 20000);
+    await sleep(500);
+    const popDeep = await cdp.eval(`
+      return { fill: __DBG.state.fill, on: (document.querySelector('[data-fill="popchg"]') || {}).className || '',
+        h2: (document.querySelector('#panel h2') || {}).textContent || '',
+        legend: document.querySelectorAll('#legend .legend-row').length };
+    `);
+    ok(popDeep.fill === 'popchg' && /is-on/.test(popDeep.on), '深链接 fill=popchg 没生效', popDeep);
+    ok(/人往哪里走/.test(popDeep.h2) && popDeep.legend === 6, '深链接人口变化的面板或图例不对', popDeep);
 
     // 图例可点击：点一行高亮该分区，再点取消
     await cdp.send('Page.navigate', { url: target.split('?')[0] });

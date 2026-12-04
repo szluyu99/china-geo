@@ -100,9 +100,32 @@
   function capWord(p) { return p.capital === '—' ? '驻地' : (MUNI.has(p.name) ? '驻地' : '省会'); }
   function capLabel(p) { return p.capital === '—' ? C.regions[p.region].desc : capWord(p) + ' ' + p.capital; }
 
+  /* 十年人口变化：2020 七普相对 2010 六普的增减百分比。
+     港澳台没有六普数据，单独用灰色。 */
+  const POP_BUCKETS = [
+    { id: 'up3', name: '增长 15% 以上', color: '#3f8f6b', test: (v) => v >= 15 },
+    { id: 'up2', name: '增长 5–15%', color: '#63a98c', test: (v) => v >= 5 && v < 15 },
+    { id: 'up1', name: '增长 0–5%', color: '#9ec9b5', test: (v) => v >= 0 && v < 5 },
+    { id: 'down1', name: '减少 0–5%', color: '#c99a88', test: (v) => v < 0 && v > -5 },
+    { id: 'down2', name: '减少 5% 以上', color: '#b0604f', test: (v) => v <= -5 }
+  ];
+  const POP_NODATA = '#6f7a82';
+  function popDeltaPct(p) {
+    return p && p.pop2010 ? (p.pop / p.pop2010 - 1) * 100 : null;
+  }
+  function popBucket(p) {
+    const v = popDeltaPct(p);
+    if (v == null) return null;
+    return POP_BUCKETS.find((b) => b.test(v)) || null;
+  }
+
   function provColor(p) {
     if (state.tab === 'quiz') return TH.quizFill;
     const a = (x) => Math.min(x * TH.fillBoost, 0.94);
+    if (state.fill === 'popchg') {
+      const b = popBucket(p);
+      return hexA(tone(b ? b.color : POP_NODATA), a(b ? 0.82 : 0.5));
+    }
     if (state.fill === 'step') return hexA(tone(STEP[p.step].color), a(0.78));
     if (state.fill === 'climate') return hexA(tone(CLIM[p.climate].color), a(0.72));
     if (state.fill === 'crop') {

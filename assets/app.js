@@ -209,6 +209,7 @@
     if (state.selectedMountain) q.set('mountain', state.selectedMountain);
     if (state.iso) q.set('iso', state.iso);
     if (state.bubble) q.set('bubble', state.bubble);
+    if (state.fill === 'popchg') q.set('fill', 'popchg');
     if (state.railYear != null && (C.railHistory || []).length && state.railYear !== C.railHistory.length - 1) {
       q.set('ry', String((C.railHistory[state.railYear] || {}).year || ''));
     }
@@ -284,6 +285,12 @@
     // ry= / ey= 是后写的：setTab 已经把面板画成「最新一年」了，这里要补画一次，否则滑块与地图对不上
     if (state.railYear != null && state.tab === 'transport') renderPanel();
     if (state.energyYear != null && state.tab === 'energy') renderPanel();
+    // fill= 同样要压过 setTab 的预设着色
+    if (q.get('fill') === 'popchg') {
+      state.fill = 'popchg';
+      syncControls();
+      if (!state.selected && !state.selectedRiver && !state.selectedMountain && !state.selectedInfra) renderPanel();
+    }
     requestDraw();
     syncURL();
   }
@@ -606,9 +613,32 @@
   function capWord(p) { return p.capital === '—' ? '驻地' : (MUNI.has(p.name) ? '驻地' : '省会'); }
   function capLabel(p) { return p.capital === '—' ? C.regions[p.region].desc : capWord(p) + ' ' + p.capital; }
 
+  /* 十年人口变化：2020 七普相对 2010 六普的增减百分比。
+     港澳台没有六普数据，单独用灰色。 */
+  const POP_BUCKETS = [
+    { id: 'up3', name: '增长 15% 以上', color: '#3f8f6b', test: (v) => v >= 15 },
+    { id: 'up2', name: '增长 5–15%', color: '#63a98c', test: (v) => v >= 5 && v < 15 },
+    { id: 'up1', name: '增长 0–5%', color: '#9ec9b5', test: (v) => v >= 0 && v < 5 },
+    { id: 'down1', name: '减少 0–5%', color: '#c99a88', test: (v) => v < 0 && v > -5 },
+    { id: 'down2', name: '减少 5% 以上', color: '#b0604f', test: (v) => v <= -5 }
+  ];
+  const POP_NODATA = '#6f7a82';
+  function popDeltaPct(p) {
+    return p && p.pop2010 ? (p.pop / p.pop2010 - 1) * 100 : null;
+  }
+  function popBucket(p) {
+    const v = popDeltaPct(p);
+    if (v == null) return null;
+    return POP_BUCKETS.find((b) => b.test(v)) || null;
+  }
+
   function provColor(p) {
     if (state.tab === 'quiz') return TH.quizFill;
     const a = (x) => Math.min(x * TH.fillBoost, 0.94);
+    if (state.fill === 'popchg') {
+      const b = popBucket(p);
+      return hexA(tone(b ? b.color : POP_NODATA), a(b ? 0.82 : 0.5));
+    }
     if (state.fill === 'step') return hexA(tone(STEP[p.step].color), a(0.78));
     if (state.fill === 'climate') return hexA(tone(CLIM[p.climate].color), a(0.72));
     if (state.fill === 'crop') {
@@ -2370,8 +2400,12 @@
     if (!name) { tip.classList.remove('is-on'); return; }
     const p = PROV_BY_NAME[name];
     if (!p) return;
-    const extra = state.bubble === 'pop' ? `人口 ${p.pop.toLocaleString('zh-CN')} 万`
-      : state.bubble === 'area' ? `面积 ${p.area} 万 km²` : null;
+    const pc = popDeltaPct(p);
+    const extra = state.fill === 'popchg'
+      ? (pc == null ? '无六普数据，不显示变化'
+        : `十年 ${pc >= 0 ? '+' : '−'}${Math.abs(pc).toFixed(1)}% · ${(p.pop - p.pop2010) >= 0 ? '+' : '−'}${fmt(Math.abs(p.pop - p.pop2010))} 万`)
+      : state.bubble === 'pop' ? `人口 ${p.pop.toLocaleString('zh-CN')} 万`
+        : state.bubble === 'area' ? `面积 ${p.area} 万 km²` : null;
     showTip(ox, oy, p.name, [p.short, capLabel(p), `面积第 ${RANK.area[p.name]} · 人口第 ${RANK.pop[p.name]}`, extra].filter(Boolean));
   }
 
@@ -2785,7 +2819,47 @@
     if (state.tab === 'agri') return renderAgri();
     if (state.tab === 'transport') return renderTransport();
     if (state.tab === 'energy') return renderEnergy();
+    if (state.fill === 'popchg') return renderPopChange();
     return renderExplore();
+  }
+
+  /* 十年人口变化专题：地图按增减分档着色，面板给增速两端与净增 */
+  function renderPopChange() {
+    const rows = C.provinces.filter((p) => p.pop2010).map((p) => {
+      const d = p.pop - p.pop2010;
+      return { p, d, pct: (p.pop / p.pop2010 - 1) * 100 };
+    });
+    const totalD = rows.reduce((s, r) => s + r.d, 0);
+    const gain = rows.filter((r) => r.d > 0).length;
+    const top = rows.slice().sort((a, b) => b.pct - a.pct).slice(0, 6);
+    const bottom = rows.slice().sort((a, b) => a.pct - b.pct).slice(0, 6);
+    const shortName = (p) => p.name.replace(/省|市|自治区|壮族|回族|维吾尔/g, '');
+    const fmtD = (d) => `${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))} 万`;
+    const item = (r) => `<button class="list-item" data-pop="${esc(r.p.name)}">
+      <span class="li-top"><span class="li-name">${esc(r.p.name)}</span><span class="li-tag">${r.pct >= 0 ? '+' : '−'}${Math.abs(r.pct).toFixed(1)}%</span></span>
+      <span class="li-desc">${fmtD(r.d)} · 2010 年 ${fmt(r.p.pop2010)} 万 → 2020 年 ${fmt(r.p.pop)} 万</span>
+    </button>`;
+    panel.innerHTML = `
+      <div class="eyebrow">人口</div>
+      <h2>十年，人往哪里走</h2>
+      <p class="lead">2010 → 2020，全国人口增速放缓，但省与省之间差别很大：东南沿海还在吸人，东北在减少。左栏「着色方式」切到「人口」即可在地图上分档看。</p>
+      <div class="stat-grid">
+        <div class="stat"><span class="k">31 省净增</span><span class="v">${fmt(totalD)}<small>万</small></span></div>
+        <div class="stat"><span class="k">人口增长的省</span><span class="v">${gain}<small>/ ${rows.length}</small></span></div>
+        <div class="stat"><span class="k">增速第一</span><span class="v" style="font-size:15px">${esc(shortName(top[0].p))}</span></div>
+        <div class="stat"><span class="k">降幅第一</span><span class="v" style="font-size:15px">${esc(shortName(bottom[0].p))}</span></div>
+      </div>
+      <div class="rule"></div>
+      <h3>增长最快（%）</h3>
+      <div class="list">${top.map(item).join('')}</div>
+      <div class="rule"></div>
+      <h3>减少最多（%）</h3>
+      <div class="list">${bottom.map(item).join('')}</div>
+      <div class="note-box"><b>为什么？</b>广东、浙江靠产业与就业吸人；东北是人口外流叠加低生育；西藏、宁夏、新疆基数小、生育率较高，增幅也不低。</div>
+      <p class="panel-foot">数据为七普（2020）与六普（2010）常住人口对比；港澳台没有六普口径，不着色。点任意省份可看它的详细变化。</p>`;
+    panel.querySelectorAll('[data-pop]').forEach((b) => {
+      b.onclick = () => selectProvince(b.dataset.pop, true);
+    });
   }
 
   function renderExplore() {
@@ -4418,6 +4492,14 @@
       bindLegend();
       return;
     }
+    if (state.fill === 'popchg') {
+      note.textContent = '十年人口变化';
+      const nOf = (b) => C.provinces.filter((p) => { const bb = popBucket(p); return bb && bb.id === b.id; }).length;
+      box.innerHTML = POP_BUCKETS.map((b) =>
+        `<div class="legend-row" data-n="${nOf(b)}"><span class="sw" style="background:${swatch(b.color)}"></span>${b.name}<small>${nOf(b)} 省</small></div>`).join('')
+        + `<div class="legend-row" data-n="3"><span class="sw" style="background:${swatch(POP_NODATA)}"></span>无六普数据<small>港澳台</small></div>`;
+      return;
+    }
     if (state.tab === 'transport') {
       note.textContent = '交通';
       const nHsd = RAIL_LINES.filter((l) => l.kind === 'hsd').length;
@@ -4471,6 +4553,8 @@
       state.fill = b.dataset.fill;
       syncControls();
       requestDraw();
+      if (state.tab === 'explore') renderPanel();
+      syncURL();
     };
   });
 

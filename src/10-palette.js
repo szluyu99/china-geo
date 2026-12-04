@@ -143,6 +143,7 @@
     if (state.selectedMountain) q.set('mountain', state.selectedMountain);
     if (state.iso) q.set('iso', state.iso);
     if (state.bubble) q.set('bubble', state.bubble);
+    if (state.fill === 'popchg') q.set('fill', 'popchg');
     if (state.railYear != null && (C.railHistory || []).length && state.railYear !== C.railHistory.length - 1) {
       q.set('ry', String((C.railHistory[state.railYear] || {}).year || ''));
     }
@@ -218,6 +219,12 @@
     // ry= / ey= 是后写的：setTab 已经把面板画成「最新一年」了，这里要补画一次，否则滑块与地图对不上
     if (state.railYear != null && state.tab === 'transport') renderPanel();
     if (state.energyYear != null && state.tab === 'energy') renderPanel();
+    // fill= 同样要压过 setTab 的预设着色
+    if (q.get('fill') === 'popchg') {
+      state.fill = 'popchg';
+      syncControls();
+      if (!state.selected && !state.selectedRiver && !state.selectedMountain && !state.selectedInfra) renderPanel();
+    }
     requestDraw();
     syncURL();
   }

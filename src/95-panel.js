@@ -284,7 +284,47 @@
     if (state.tab === 'agri') return renderAgri();
     if (state.tab === 'transport') return renderTransport();
     if (state.tab === 'energy') return renderEnergy();
+    if (state.fill === 'popchg') return renderPopChange();
     return renderExplore();
+  }
+
+  /* 十年人口变化专题：地图按增减分档着色，面板给增速两端与净增 */
+  function renderPopChange() {
+    const rows = C.provinces.filter((p) => p.pop2010).map((p) => {
+      const d = p.pop - p.pop2010;
+      return { p, d, pct: (p.pop / p.pop2010 - 1) * 100 };
+    });
+    const totalD = rows.reduce((s, r) => s + r.d, 0);
+    const gain = rows.filter((r) => r.d > 0).length;
+    const top = rows.slice().sort((a, b) => b.pct - a.pct).slice(0, 6);
+    const bottom = rows.slice().sort((a, b) => a.pct - b.pct).slice(0, 6);
+    const shortName = (p) => p.name.replace(/省|市|自治区|壮族|回族|维吾尔/g, '');
+    const fmtD = (d) => `${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))} 万`;
+    const item = (r) => `<button class="list-item" data-pop="${esc(r.p.name)}">
+      <span class="li-top"><span class="li-name">${esc(r.p.name)}</span><span class="li-tag">${r.pct >= 0 ? '+' : '−'}${Math.abs(r.pct).toFixed(1)}%</span></span>
+      <span class="li-desc">${fmtD(r.d)} · 2010 年 ${fmt(r.p.pop2010)} 万 → 2020 年 ${fmt(r.p.pop)} 万</span>
+    </button>`;
+    panel.innerHTML = `
+      <div class="eyebrow">人口</div>
+      <h2>十年，人往哪里走</h2>
+      <p class="lead">2010 → 2020，全国人口增速放缓，但省与省之间差别很大：东南沿海还在吸人，东北在减少。左栏「着色方式」切到「人口」即可在地图上分档看。</p>
+      <div class="stat-grid">
+        <div class="stat"><span class="k">31 省净增</span><span class="v">${fmt(totalD)}<small>万</small></span></div>
+        <div class="stat"><span class="k">人口增长的省</span><span class="v">${gain}<small>/ ${rows.length}</small></span></div>
+        <div class="stat"><span class="k">增速第一</span><span class="v" style="font-size:15px">${esc(shortName(top[0].p))}</span></div>
+        <div class="stat"><span class="k">降幅第一</span><span class="v" style="font-size:15px">${esc(shortName(bottom[0].p))}</span></div>
+      </div>
+      <div class="rule"></div>
+      <h3>增长最快（%）</h3>
+      <div class="list">${top.map(item).join('')}</div>
+      <div class="rule"></div>
+      <h3>减少最多（%）</h3>
+      <div class="list">${bottom.map(item).join('')}</div>
+      <div class="note-box"><b>为什么？</b>广东、浙江靠产业与就业吸人；东北是人口外流叠加低生育；西藏、宁夏、新疆基数小、生育率较高，增幅也不低。</div>
+      <p class="panel-foot">数据为七普（2020）与六普（2010）常住人口对比；港澳台没有六普口径，不着色。点任意省份可看它的详细变化。</p>`;
+    panel.querySelectorAll('[data-pop]').forEach((b) => {
+      b.onclick = () => selectProvince(b.dataset.pop, true);
+    });
   }
 
   function renderExplore() {

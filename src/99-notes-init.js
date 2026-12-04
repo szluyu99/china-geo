@@ -530,6 +530,14 @@
       bindLegend();
       return;
     }
+    if (state.fill === 'popchg') {
+      note.textContent = '十年人口变化';
+      const nOf = (b) => C.provinces.filter((p) => { const bb = popBucket(p); return bb && bb.id === b.id; }).length;
+      box.innerHTML = POP_BUCKETS.map((b) =>
+        `<div class="legend-row" data-n="${nOf(b)}"><span class="sw" style="background:${swatch(b.color)}"></span>${b.name}<small>${nOf(b)} 省</small></div>`).join('')
+        + `<div class="legend-row" data-n="3"><span class="sw" style="background:${swatch(POP_NODATA)}"></span>无六普数据<small>港澳台</small></div>`;
+      return;
+    }
     if (state.tab === 'transport') {
       note.textContent = '交通';
       const nHsd = RAIL_LINES.filter((l) => l.kind === 'hsd').length;
@@ -583,6 +591,8 @@
       state.fill = b.dataset.fill;
       syncControls();
       requestDraw();
+      if (state.tab === 'explore') renderPanel();
+      syncURL();
     };
   });
 

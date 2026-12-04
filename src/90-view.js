@@ -254,8 +254,12 @@
     if (!name) { tip.classList.remove('is-on'); return; }
     const p = PROV_BY_NAME[name];
     if (!p) return;
-    const extra = state.bubble === 'pop' ? `人口 ${p.pop.toLocaleString('zh-CN')} 万`
-      : state.bubble === 'area' ? `面积 ${p.area} 万 km²` : null;
+    const pc = popDeltaPct(p);
+    const extra = state.fill === 'popchg'
+      ? (pc == null ? '无六普数据，不显示变化'
+        : `十年 ${pc >= 0 ? '+' : '−'}${Math.abs(pc).toFixed(1)}% · ${(p.pop - p.pop2010) >= 0 ? '+' : '−'}${fmt(Math.abs(p.pop - p.pop2010))} 万`)
+      : state.bubble === 'pop' ? `人口 ${p.pop.toLocaleString('zh-CN')} 万`
+        : state.bubble === 'area' ? `面积 ${p.area} 万 km²` : null;
     showTip(ox, oy, p.name, [p.short, capLabel(p), `面积第 ${RANK.area[p.name]} · 人口第 ${RANK.pop[p.name]}`, extra].filter(Boolean));
   }
 
