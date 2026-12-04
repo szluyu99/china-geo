@@ -963,6 +963,7 @@ dialog#about::backdrop { background: rgb(0 0 0 / 0.55); backdrop-filter: blur(2p
 .about-links a { color: var(--jade); text-decoration: none; border-bottom: 1px solid rgb(var(--jade-rgb) / 0.35); }
 .about-links a:hover { color: var(--gold); border-color: rgb(var(--gold-rgb) / 0.5); }
 .about-links span { color: var(--dim); }
+.about-meta { margin: 10px 0 0 !important; font-size: 10.5px; color: var(--dim); letter-spacing: .04em; }
 
 .review .r-item .why { display: block; margin-top: 6px; font-size: 12px; line-height: 1.7; color: var(--dim); }
 
