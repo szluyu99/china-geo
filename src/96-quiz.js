@@ -48,6 +48,45 @@
       : { type: 'choice', key: r.k, prompt: r.prompt, answer: r.answer, options: shuffle(r.options && r.options.length ? r.options : [r.answer]), meta: r.meta || '错题', why: r.why || '', name: r.name }));
   }
 
+  /* 成绩：每种模式记「最好一次 / 玩过几轮 / 最近一次」，只存本机 */
+  const STATS_KEY = 'cn-geo:quiz-stats:v1';
+  const MODE_NAME = Object.fromEntries(quizModes);
+  function statsAll() {
+    try {
+      const raw = localStorage.getItem(STATS_KEY);
+      const o = raw ? JSON.parse(raw) : {};
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    } catch (e) { return {}; }
+  }
+  function statsSave(o) {
+    try { localStorage.setItem(STATS_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function statsFor(mode) {
+    const s = statsAll()[mode];
+    return s && typeof s === 'object'
+      ? { plays: s.plays || 0, best: s.best || 0, last: s.last || 0 }
+      : { plays: 0, best: 0, last: 0 };
+  }
+  function statsSummary() {
+    const all = statsAll();
+    let plays = 0, best = 0;
+    for (const k of Object.keys(all)) {
+      const s = all[k];
+      if (!s || typeof s !== 'object') continue;
+      plays += s.plays || 0;
+      best = Math.max(best, s.best || 0);
+    }
+    return { plays, best };
+  }
+  function statsRecord(mode, right, total) {
+    const all = statsAll();
+    const prev = statsFor(mode);
+    const isRecord = right > prev.best;
+    all[mode] = { plays: prev.plays + 1, best: Math.max(prev.best, right), last: right, total };
+    statsSave(all);
+    return { isRecord, best: all[mode].best, plays: all[mode].plays };
+  }
+
   function buildQuiz(mode) {
     const qs = [];
     const provs = shuffle(C.provinces.filter((p) => p.pop > 0));
@@ -91,27 +130,41 @@
   function renderQuiz() {
     const q = state.quiz;
     const wn = wrongCount();
+    const st = statsSummary();
     if (!q) {
+      const wlist = wrongAll();
       panel.innerHTML = `
         <div class="eyebrow">闯关 · 检验一下</div>
         <h2>十道题，走一遍中国</h2>
         <p class="lead">四种玩法：在地图上找省份、给省份配省会、答地理常识，或者混合来一轮。满分 10 分。</p>
         <div class="quiz-mode" id="modePick">
-          ${quizModes.map(([m, label]) => `<button data-mode="${m}">${label}</button>`).join('')}
+          ${quizModes.map(([m, label]) => {
+            const s = statsFor(m);
+            return `<button data-mode="${m}"><span>${label}</span><small>${s.plays ? `最好 ${s.best}/10 · ${s.plays} 轮` : '还没玩过'}</small></button>`;
+          }).join('')}
         </div>
         <div class="note-box">找省份时地图会隐藏名称。答错会立刻标出正确位置，答错的题会自动进「错题本」，答对一次就划掉。</div>
-        ${wn ? `<div class="quiz-mode" id="wrongPick">
-          <button data-mode="wrong">只考错题 · ${wn}</button>
-          <button id="clearWrong" class="flat">清空</button>
+        ${wn ? `<details class="wrong-book">
+          <summary>错题本 · ${wn} 题</summary>
+          <ul>${wlist.slice(0, 10).map((r) => `<li><b>${esc(r.prompt)}</b><span>${esc(r.type === 'click' ? r.name : (r.answer || ''))}</span>${r.misses > 1 ? `<i>错 ${r.misses} 次</i>` : ''}</li>`).join('')}</ul>
+          ${wn > 10 ? `<div class="wb-more">还有 ${wn - 10} 题，开始「只考错题」会一起抽到。</div>` : ''}
+        </details>` : ''}
+        ${(wn || st.plays) ? `<div class="quiz-mode" id="wrongPick">
+          ${wn ? `<button data-mode="wrong">只考错题 · ${wn}</button>` : ''}
+          ${wn ? '<button id="clearWrong" class="flat">清空错题</button>' : ''}
+          ${st.plays ? '<button id="clearStats" class="flat">清空成绩</button>' : ''}
         </div>` : ''}
         <div class="stat-grid">
-          <div class="stat"><span class="k">题型</span><span class="v" style="font-size:14px">点击 / 选择</span></div>
           <div class="stat"><span class="k">题量</span><span class="v">10<small>题</small></span></div>
           <div class="stat"><span class="k">错题本</span><span class="v">${wn}<small>题</small></span></div>
+          <div class="stat"><span class="k">已玩</span><span class="v">${st.plays}<small>轮</small></span></div>
+          <div class="stat"><span class="k">最好成绩</span><span class="v">${st.plays ? st.best : '—'}<small>${st.plays ? ' / 10' : ''}</small></span></div>
         </div>`;
       panel.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => startQuiz(b.dataset.mode); });
       const cw = $('#clearWrong');
       if (cw) cw.onclick = () => { wrongSave([]); renderQuiz(); };
+      const cs = $('#clearStats');
+      if (cs) cs.onclick = () => { statsSave({}); renderQuiz(); };
       return;
     }
 
@@ -233,6 +286,9 @@
     const q = state.quiz;
     const total = q.qs.length;
     const right = q.answers.filter(Boolean).filter((a) => a.ok).length;
+    if (!q.statsDone) { q.stats = statsRecord(q.mode, right, total); q.statsDone = true; }
+    const st = q.stats || { best: right, plays: 1, isRecord: false };
+    const modeName = MODE_NAME[q.mode] || (q.mode === 'wrong' ? '只考错题' : '');
     const pct = Math.round((right / total) * 100);
     const grade = pct >= 90 ? '地理达人' : pct >= 70 ? '底子不错' : pct >= 50 ? '还差一点' : '继续加油';
     const wrong = q.answers.filter(Boolean).filter((a) => !a.ok);
@@ -241,6 +297,8 @@
       <h2>${grade}</h2>
       <div class="score-big">${right}<small> / ${total}</small></div>
       <p>正确率 ${pct}% · 用时 ${elapsedText(q)}</p>
+      ${st.isRecord && st.plays > 1 ? '<div class="score-badge">新纪录</div>' : ''}
+      <div class="quiz-hist">历史最好 <b>${st.best}</b> / ${total} · 第 <b>${st.plays}</b> 轮${modeName ? ' · ' + esc(modeName) : ''}</div>
       <div class="bars">
         <div class="bar-row"><span class="lab"><span>正确率</span><b>${pct}%</b></span>
           <span class="bar-track"><span class="bar-fill" style="width:${pct}%;background:linear-gradient(90deg,rgba(95,191,163,.5),var(--jade))"></span></span></div>

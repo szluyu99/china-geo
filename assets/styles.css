@@ -526,6 +526,34 @@ button.chip.is-on { color: var(--on-gold); background: var(--gold); border-color
 }
 .quiz-mode button:hover { color: var(--ink-soft); border-color: var(--line-strong); }
 .quiz-mode button.is-on { color: var(--on-gold); background: linear-gradient(180deg, var(--gold-2), var(--gold)); border-color: transparent; font-weight: 600; }
+.quiz-mode button > span { display: block; }
+.quiz-mode button > small { display: block; margin-top: 3px; font-size: 9px; letter-spacing: .02em; color: var(--dim); }
+.quiz-mode button.is-on > small { color: inherit; opacity: .75; }
+
+/* 错题本清单与成绩 */
+.wrong-book {
+  margin: 10px 0 4px; padding: 8px 12px; border-radius: 9px;
+  border: 1px solid rgb(var(--coral-rgb) / 0.22); background: rgb(var(--coral-rgb) / 0.05);
+}
+.wrong-book summary {
+  cursor: pointer; font-size: 11px; color: var(--muted); letter-spacing: .04em; list-style: none;
+}
+.wrong-book summary::-webkit-details-marker { display: none; }
+.wrong-book summary::before { content: '▸ '; color: var(--coral); }
+.wrong-book[open] summary::before { content: '▾ '; }
+.wrong-book ul { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.wrong-book li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 10.5px; color: var(--muted); }
+.wrong-book li b { color: var(--ink-soft); font-weight: 500; }
+.wrong-book li span { color: var(--dim); }
+.wrong-book li i { margin-left: auto; font-style: normal; font-size: 9px; color: var(--coral); }
+.wb-more { margin-top: 6px; font-size: 9.5px; color: var(--dim); }
+.score-badge {
+  display: inline-block; margin: 6px 0 0; padding: 2px 9px; border-radius: 999px;
+  font-size: 10.5px; letter-spacing: .08em; color: var(--on-gold);
+  background: linear-gradient(180deg, var(--gold-2), var(--gold));
+}
+.quiz-hist { margin-top: 7px; font-size: 10.5px; color: var(--dim); letter-spacing: .02em; }
+.quiz-hist b { color: var(--ink-soft); font-weight: 600; }
 
 .quiz-dots { display: flex; gap: 3px; }
 .quiz-dots i { width: 14px; height: 3px; border-radius: 2px; background: rgb(var(--ink-rgb) / 0.12); transition: background 0.3s ease; }

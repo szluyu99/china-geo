@@ -481,6 +481,32 @@ class CDP {
     `);
     ok(/只考错题/.test(wb.label), '闯关页没有错题本入口', wb);
     ok(wb.type === 'wrong' && /甘肃省/.test(wb.prompt), '错题本模式没有只考错题', wb);
+
+    // 闯关成绩：答完一轮写入本机，结果页有历史最好，首页显示该模式成绩
+    const qst = await cdp.eval(`
+      localStorage.removeItem('cn-geo:quiz-stats:v1');
+      document.querySelector('#tabs .tab[data-tab="quiz"]').click();
+      await new Promise((r) => setTimeout(r, 350));
+      document.querySelector('[data-mode="fact"]').click();
+      await new Promise((r) => setTimeout(r, 250));
+      for (let i = 0; i < 14; i++) {
+        const o = document.querySelector('.quiz-opts button:not([disabled])');
+        if (o) { o.click(); await new Promise((r) => setTimeout(r, 180)); }
+        const nb = document.querySelector('#nextBtn');
+        if (nb) { nb.click(); await new Promise((r) => setTimeout(r, 180)); }
+        if (!document.querySelector('.quiz-q')) break;
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      const hist = (document.querySelector('.quiz-hist') || {}).textContent || '';
+      const stored = JSON.parse(localStorage.getItem('cn-geo:quiz-stats:v1') || '{}');
+      const back = document.querySelector('#switchMode');
+      if (back) { back.click(); await new Promise((r) => setTimeout(r, 350)); }
+      const label = (document.querySelector('[data-mode="fact"]') || {}).textContent || '';
+      return { hist, stored, label };
+    `);
+    ok(/历史最好/.test(qst.hist) && /第 1 轮/.test(qst.hist), '闯关结果页没有历史最好', qst);
+    ok(qst.stored.fact && qst.stored.fact.plays === 1, '闯关成绩没有存进本机', qst.stored);
+    ok(/最好 \d+\/10 · 1 轮/.test(qst.label), '闯关首页没有显示该模式的成绩', qst.label);
     await cdp.eval(`document.querySelector('#tabs .tab[data-tab="explore"]').click(); return 1;`);
     await sleep(300);
 
