@@ -901,6 +901,28 @@ class CDP {
     `);
     ok(eyDeep.ey === 0 && /2010 年底/.test(eyDeep.read), '深链接 ey 没生效', eyDeep);
 
+    // 导览：六步，第五步切到人口着色
+    const tour = await cdp.eval(`
+      document.querySelector('#tourBtn').click();
+      await new Promise((r) => setTimeout(r, 350));
+      const total = document.querySelectorAll('.tour-dots i').length;
+      const first = (document.querySelector('.tour h4') || {}).textContent || '';
+      for (let i = 0; i < 4; i++) {
+        const n = document.querySelector('.tour [data-act="next"]');
+        if (n) n.click();
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      const title5 = (document.querySelector('.tour h4') || {}).textContent || '';
+      const fill = __DBG.state.fill;
+      const sk = document.querySelector('.tour [data-act="skip"]');
+      if (sk) sk.click();
+      await new Promise((r) => setTimeout(r, 250));
+      return { total, first, title5, fill, on: document.querySelector('.tour').classList.contains('is-on') };
+    `);
+    ok(tour.total === 6, '导览不是六步', tour);
+    ok(/人往哪里走/.test(tour.title5) && tour.fill === 'popchg', '导览第五步没有切到人口着色', tour);
+    ok(tour.on === false, '跳过导览后提示没有关闭', tour);
+
     ok(cdp.errors.length === 0, '控制台有报错', cdp.errors.slice(0, 3));
   } catch (e) {
     fails.push(e.message);

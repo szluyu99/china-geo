@@ -4700,7 +4700,7 @@
   search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const f = results.querySelector('button'); if (f) f.click(); } });
 
   /* ------------------------------------------------------------
-     五步导览
+     六步导览
      ------------------------------------------------------------ */
   const TOUR_KEY = 'cn-geo:tour:v1';
   const TOUR = [
@@ -4725,6 +4725,11 @@
       run() { setTab('water'); resetView(); }
     },
     {
+      title: '人往哪里走',
+      body: '2010 到 2020，广东、浙江还在吸人，东北三省在减少。左栏「着色方式」可以切到<b>人口</b>，一眼看出哪边在长、哪边在缩。',
+      run() { setTab('explore'); state.fill = 'popchg'; syncControls(); renderPanel(); resetView(); }
+    },
+    {
       title: '最后，找到你的省',
       body: '点击地图上的省份，右侧会给出地形、气候、面积、人口与排名。<b>也可以用右上角搜索「四川」，或者直接打拼音「sc」。</b>',
       run() { setTab('explore'); state.layers.labels = true; requestDraw(); }
@@ -4735,7 +4740,7 @@
   const tourEl = document.createElement('div');
   tourEl.className = 'tour';
   tourEl.setAttribute('role', 'dialog');
-  tourEl.setAttribute('aria-label', '五步导览');
+  tourEl.setAttribute('aria-label', '六步导览');
   document.body.appendChild(tourEl);
 
   function tourRender() {
