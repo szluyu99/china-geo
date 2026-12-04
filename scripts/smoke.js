@@ -329,6 +329,23 @@ class CDP {
     `);
     ok(pr.printBtn, '缺少打印按钮');
 
+    // 复制链接与斜杠聚焦搜索
+    const share = await cdp.eval(`
+      const inp = document.querySelector('#search');
+      inp.blur();
+      document.body.focus();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+      const focused = document.activeElement === inp;
+      document.querySelector('#copyLink').click();
+      await new Promise((r) => setTimeout(r, 350));
+      const fl = document.querySelector('#flash');
+      const out = { focused, msg: fl ? fl.textContent : '', on: fl ? fl.classList.contains('is-on') : false };
+      inp.blur();
+      return out;
+    `);
+    ok(share.focused, '按 / 没有聚焦搜索框', share);
+    ok(share.on && /复制|链接/.test(share.msg), '复制链接没有给出提示', share);
+
     // 速记页五张示意图（四张小图 + 一张整行的资源流向图）
     const figs = await cdp.eval(`
       document.querySelector('#tabs .tab[data-tab="notes"]').click();

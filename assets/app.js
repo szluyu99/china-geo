@@ -4493,6 +4493,41 @@
   const printBtn = $('#printBtn');
   if (printBtn) printBtn.onclick = () => window.print();
 
+  /* 轻提示：复制链接之类的短反馈，不依赖地图或侧栏是否可见 */
+  let flashT = 0;
+  function flash(msg) {
+    let el = document.getElementById('flash');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'flash'; el.className = 'flash';
+      el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('is-on');
+    clearTimeout(flashT);
+    flashT = setTimeout(() => el.classList.remove('is-on'), 1900);
+  }
+
+  const copyBtn = $('#copyLink');
+  if (copyBtn) copyBtn.onclick = async () => {
+    const url = location.href;
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { /* 非安全上下文或用户拒绝 */ }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed'; ta.style.opacity = '0'; ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        ta.remove();
+      } catch (e) { ok = false; }
+    }
+    flash(ok ? '链接已复制，发给别人打开就是这一视图' : '复制失败，地址栏里的地址就是当前视图');
+  };
+
   // 搜索
   const search = $('#search');
   const results = $('#searchResults');
@@ -4697,6 +4732,13 @@
       return;
     }
     if (typing) return;   // 在搜索框里打 +、-、0 不该动地图
+
+    // 斜杠聚焦搜索：像地图站点的惯例
+    if (e.key === '/' && !document.querySelector('dialog[open]')) {
+      const s = $('#search');
+      if (s) { s.focus(); s.select(); e.preventDefault(); }
+      return;
+    }
 
     if (e.key === '+' || e.key === '=') { zoomAt(W / 2, H / 2, 1.3); e.preventDefault(); return; }
     if (e.key === '-' || e.key === '_') { zoomAt(W / 2, H / 2, 1 / 1.3); e.preventDefault(); return; }
