@@ -183,6 +183,36 @@ class CDP {
     `);
     ok(py.n >= 1 && /四川/.test(py.t), '拼音搜索 sc 没命中四川省', py);
 
+    // 搜索扩展到铁路 / 港口 / 能源基地 / 城市
+    const srch2 = await cdp.eval(`
+      const ask = async (s, kind) => {
+        const inp = document.querySelector('#search');
+        inp.value = s; inp.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 200));
+        const bs = [...document.querySelectorAll('#searchResults button')];
+        const hit = bs.find((b) => (b.querySelector('.sr-k') || {}).textContent === kind && b.textContent.includes(s));
+        if (!hit) return { n: bs.length, text: bs.map((b) => b.textContent).join('|') };
+        hit.click();
+        await new Promise((r) => setTimeout(r, 700));
+        return { tab: __DBG.state.tab, infra: __DBG.state.selectedInfra, sel: __DBG.state.selected, n: bs.length };
+      };
+      const rail = await ask('京广高铁', '铁路');
+      const port = await ask('秦皇岛', '港口');
+      const base = await ask('大同', '能源');
+      const city = await ask('深圳', '城市');
+      // 复原视图，后面的用例按 1 倍镜头点地图
+      const cb = document.querySelector('[data-layer="cities"]');
+      if (cb.checked) { cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
+      document.querySelector('#tabs .tab[data-tab="explore"]').click();
+      await new Promise((r) => setTimeout(r, 700));
+      return { rail, port, base, city };
+    `);
+    ok(srch2.rail.infra && /京广/.test(srch2.rail.infra.name) && srch2.rail.tab === 'transport', '搜索铁路没跳到交通视图并选中', srch2.rail);
+    ok(srch2.port.infra && srch2.port.infra.kind === 'port', '搜索港口没选中港口', srch2.port);
+    ok(srch2.base.infra && srch2.base.infra.kind === 'base' && srch2.base.tab === 'energy', '搜索能源基地没跳到能源视图并选中', srch2.base);
+    ok(srch2.city.sel === '广东省' && srch2.city.tab === 'explore', '搜索城市没跳到所属省份', srch2.city);
+
     // 城市图层
     const city = await cdp.eval(`
       const cb = document.querySelector('[data-layer="cities"]');
@@ -299,17 +329,19 @@ class CDP {
     `);
     ok(pr.printBtn, '缺少打印按钮');
 
-    // 速记页四张示意图
+    // 速记页五张示意图（四张小图 + 一张整行的资源流向图）
     const figs = await cdp.eval(`
       document.querySelector('#tabs .tab[data-tab="notes"]').click();
       await new Promise((r) => setTimeout(r, 400));
       const fs = [...document.querySelectorAll('.k-fig')];
       let boxed = 0;
       for (const f of fs) { const u = f.querySelector('use'); try { if (u.getBBox().width > 80) boxed++; } catch (e) {} }
-      return { n: fs.length, boxed, texts: document.querySelectorAll('.k-fig text').length };
+      const wide = document.querySelector('.k-fig.is-wide');
+      return { n: fs.length, boxed, wide: !!wide, flows: document.querySelectorAll('.kf-flow-name').length, texts: document.querySelectorAll('.k-fig text').length };
     `);
-    ok(figs.n === 4 && figs.boxed === 4, '速记页四张示意图没有画出来', figs);
-    ok(figs.texts >= 10, '示意图缺少标注', figs);
+    ok(figs.n === 5 && figs.boxed === 5, '速记页五张示意图没有画出来', figs);
+    ok(figs.wide && figs.flows === 4, '资源—工业—消费流向图缺少四条流向', figs);
+    ok(figs.texts >= 14, '示意图缺少标注', figs);
 
     // 数据口径卡：来源表 / 算法折叠 / 已知误差都要在
     const src = await cdp.eval(`

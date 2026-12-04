@@ -3910,6 +3910,9 @@
         <path id="cnOut" d="${d}"/>
         <marker id="kfArrowWarm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#d8a657"/></marker>
         <marker id="kfArrowCold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#5fb6d9"/></marker>
+        <marker id="kfArrowCoal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#9aa0a8"/></marker>
+        <marker id="kfArrowPower" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#e0c05a"/></marker>
+        <marker id="kfArrowGas" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#7fb0d8"/></marker>
       </defs></svg>
       ${panel(
         '秦岭—淮河',
@@ -3953,7 +3956,62 @@
          ${figText('分水界', 96.0, 34.0, 'kf-t3', 0)}`,
         '内流区与外流区分界示意'
       )}
+      ${flowFigure()}
     </div>`;
+  }
+
+  /* 第五张图：资源—工业—消费的流向。左边是地图上的资源点与城市群，
+     右边把四条流向写成一句话，避免在 300 px 的小图上堆文字。 */
+  function flowFigure() {
+    const dot = (lon, lat, color) => {
+      const p = figPoint(lon, lat);
+      return `<circle cx="${p.x}" cy="${p.y}" r="2.4" fill="${color}" stroke="rgba(0,0,0,.35)" stroke-width="0.5"/>`;
+    };
+    const city = (lon, lat) => {
+      const p = figPoint(lon, lat);
+      return `<rect class="kf-city" x="${p.x - 2.4}" y="${p.y - 2.4}" width="4.8" height="4.8"/>`;
+    };
+    const arrow = (pts, cls, marker = 'kfArrowWarm') =>
+      `<path d="${figLine(pts)}" class="kf-arrow ${cls}" marker-end="url(#${marker})"/>`;
+    const rows = [
+      ['#9aa0a8', 'kfArrowCoal', '北煤南运', '大同、鄂尔多斯 → 秦皇岛下水 → 长三角 / 珠三角'],
+      ['#e0c05a', 'kfArrowPower', '西电东送', '晋陕蒙、三峡、云贵 → 京津冀 / 华东 / 广东'],
+      ['#7fb0d8', 'kfArrowGas', '西气东输', '轮南、霍尔果斯 → 上海 / 广州'],
+      ['#5fb6d9', 'kfArrowCold', '工业品回流', '东部的制成品 → 中西部市场（反向）']
+    ];
+    return `<figure class="k-fig is-wide">
+      <div class="kf-title">资源 · 工业 · 消费</div>
+      <svg viewBox="0 0 700 206" role="img" aria-label="资源在中西部与北部，工业和消费在东南沿海；煤、电、气向西向东输送，工业品反向回流">
+        <g transform="translate(6,8)">
+          <use href="#cnOut" class="kf-land"/>
+          ${arrow([[113.3, 40.08], [119.6, 39.94], [121.2, 35.0], [121.47, 31.23]], 'kf-coal')}
+          ${arrow([[109.78, 39.61], [114.0, 39.9], [116.41, 39.9]], 'kf-power')}
+          ${arrow([[110.99, 30.82], [116.0, 30.9], [121.47, 31.23]], 'kf-power')}
+          ${arrow([[104.9, 25.1], [109.0, 24.5], [113.26, 23.13]], 'kf-power')}
+          ${arrow([[84.2, 41.1], [93.5, 42.8], [103.8, 36.1], [113.6, 34.7], [121.47, 31.23]], 'kf-gas')}
+          ${arrow([[121.47, 31.23], [114.31, 30.59], [104.07, 30.57]], 'kf-back', 'kfArrowCold')}
+          ${dot(113.3, 40.08, '#9aa0a8')}${dot(109.78, 39.61, '#9aa0a8')}
+          ${dot(84.2, 41.1, '#8a5a3a')}${dot(98.49, 39.73, '#6fbf9c')}
+          ${dot(110.99, 30.82, '#4c9ec4')}${dot(114.54, 22.6, '#a97cd6')}
+          ${city(116.41, 39.9)}${city(121.47, 31.23)}${city(113.26, 23.13)}
+          ${figText('煤', 113.3, 40.08, 'kf-t3', -4)}
+          ${figText('气', 84.2, 41.1, 'kf-t3', -4)}
+          ${figText('风光', 98.49, 39.73, 'kf-t3', -4)}
+          ${figText('水', 110.99, 30.82, 'kf-t3', -4)}
+          ${figText('京津冀', 116.41, 39.9, 'kf-t3', -5)}
+          ${figText('长三角', 121.47, 31.23, 'kf-t3', 8)}
+          ${figText('珠三角', 113.26, 23.13, 'kf-t3', 8)}
+        </g>
+        <text x="330" y="24" class="kf-t2">四条流向</text>
+        ${rows.map(([c, marker, name, desc], i) => {
+          const y = 48 + i * 40;
+          return `<line x1="330" y1="${y}" x2="368" y2="${y}" stroke="${c}" stroke-width="1.6" marker-end="url(#${marker})"/>
+            <text x="378" y="${y + 3}" class="kf-flow-name" fill="${c}">${name}</text>
+            <text x="330" y="${y + 17}" class="kf-t">${desc}</text>`;
+        }).join('')}
+      </svg>
+      <figcaption>资源在西北与西南，产业和人口在东南；煤、电、气三条巨流把资源变成东部的电力与暖气，东部的工业品再反向回到中西部。</figcaption>
+    </figure>`;
   }
 
   function renderKnowledge() {
@@ -4402,9 +4460,57 @@
         hits.push({ kind: '山脉', name: m.name, sub: m.elev, act: () => { setTab('landform'); state.selectedMountain = m.name; state.selected = null; renderPanel(); focusCoords(m.coord[0], m.coord[1], 2.4); } });
       }
     }
-    const top = hits.slice(0, 8);
+    // 铁路 / 港口 / 枢纽 / 能源基地 / 通道：跳到对应视图并选中
+    const openInfra = (tab, kind, item, lon, lat, k = 2.6) => {
+      setTab(tab);
+      state.selectedInfra = { kind, name: item.name };
+      state.selected = null; state.selectedRiver = null; state.selectedMountain = null;
+      renderPanel();
+      focusCoords(lon, lat, k);
+      requestDraw();
+      syncURL();
+    };
+    // 城市排在铁路与港口之前：搜「深圳」先给城市，再给深圳港
+    for (const city of C.cities) {
+      if (!city.name.includes(q)) continue;
+      const prov = C.provinces.find((p) => p.label === city.prov);
+      hits.push({
+        kind: '城市', name: city.name, sub: city.prov + ' · ' + city.note.slice(0, 12),
+        act: () => {
+          setTab('explore');
+          state.layers.cities = true; state.layersTouched = true;
+          syncControls(); savePrefs();
+          focusCoords(city.coord[0], city.coord[1], 3.2, 0);
+          requestDraw();
+          if (prov) selectProvince(prov.name);
+          setTimeout(() => showTip(W / 2 - 40, 110, city.name, [city.prov, city.note.slice(0, 16)]), 60);
+        }
+      });
+    }
+    for (const l of RAIL_LINES) {
+      if (l.name.includes(q)) {
+        const mid = l.path[Math.floor(l.path.length / 2)];
+        hits.push({ kind: '铁路', name: l.name, sub: (RAIL_KIND[l.kind] || {}).name || '铁路', act: () => openInfra('transport', 'rail', l, mid[0], mid[1]) });
+      }
+    }
+    for (const p of PORTS) {
+      if (p.name.includes(q)) hits.push({ kind: '港口', name: p.name, sub: p.note.slice(0, 10), act: () => openInfra('transport', 'port', p, p.lon, p.lat, 3.2) });
+    }
+    for (const h of RAIL_HUBS) {
+      if (h.name.includes(q)) hits.push({ kind: '枢纽', name: h.name, sub: '铁路枢纽', act: () => openInfra('transport', 'hub', h, h.lon, h.lat, 3.2) });
+    }
+    for (const b of E_BASES) {
+      if (b.name.includes(q)) hits.push({ kind: '能源', name: b.name, sub: (E_TYPE[b.type] || {}).name || '能源基地', act: () => openInfra('energy', 'base', b, b.lon, b.lat, 3.0) });
+    }
+    for (const r of E_ROUTES) {
+      if (r.name.includes(q)) {
+        const mid = r.path[Math.floor(r.path.length / 2)];
+        hits.push({ kind: '通道', name: r.name, sub: (CH_KIND[r.kind] || {}).name || '能源通道', act: () => openInfra('energy', 'channel', r, mid[0], mid[1], 2.2) });
+      }
+    }
+    const top = hits.slice(0, 10);
     results.hidden = false;
-    if (!top.length) { results.innerHTML = '<div class="empty">没有找到，试试「新疆」「长江」「秦岭」「乌鲁木齐」</div>'; return; }
+    if (!top.length) { results.innerHTML = '<div class="empty">没有找到，试试「新疆」「长江」「秦岭」「京广高铁」「大同」</div>'; return; }
     results.innerHTML = '';
     for (const h of top) {
       const b = document.createElement('button');
